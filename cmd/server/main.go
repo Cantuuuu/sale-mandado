@@ -59,7 +59,11 @@ func run(log *slog.Logger, args []string) error {
 	if err != nil {
 		return err
 	}
-	orders := mandado.New(db, client, origins, log)
+	mapboxURL := os.Getenv("MAPBOX_URL")
+	if mapboxURL == "" {
+		mapboxURL = "https://api.mapbox.com"
+	}
+	orders := mandado.New(db, client, origins, log, mandado.Maps{URL: mapboxURL, Token: os.Getenv("MAPBOX_TOKEN"), Secret: secret})
 	events, err := sale.Receiver(db, log, manifest.ID, secret, sale.Handlers{
 		sale.PaymentPaid: mandado.MarkPaid, mandado.PaymentClosedOutside: mandado.MarkClosedOutside,
 	})
@@ -83,6 +87,9 @@ func forgetEveryHour(ctx context.Context, log *slog.Logger, orders *mandado.Serv
 	for {
 		if err := orders.Forget(ctx); err != nil && ctx.Err() == nil {
 			log.Error("forget old addresses", "error", err)
+		}
+		if err := orders.DeleteUnpaid(ctx); err != nil && ctx.Err() == nil {
+			log.Error("delete unpaid orders", "error", err)
 		}
 		select {
 		case <-ctx.Done():

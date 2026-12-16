@@ -1,10 +1,11 @@
 // The owner's panel, in SALE Negocio: write down orders, send them with a delivery person and follow them.
 
 import { announce, badges, destination, el, heading, items, title } from "./common.js";
+import { CLOSE, drawMap, L, MEXICO, pin } from "./map.js";
 import { attempt, call, pesos, ready, toCents } from "./ui/sale.js";
 
 const find = (selector) => document.querySelector(selector);
-const views = ["orders", "new", "couriers"];
+const views = ["orders", "new", "couriers", "store"];
 let state = { orders: [], couriers: [], products: [], delivery_cents: 0, test_amount_cents: 0 };
 const STALE = "Sin conexión: puede que tus pedidos no estén al día.";
 let told = false;
@@ -13,6 +14,7 @@ let formReady = false;
 let orderId = crypto.randomUUID();
 
 function open(view) {
+  closeDetail();
   for (const each of views) {
     find(`#${each}-view`).hidden = each !== view;
     if (each === view) find(`#tab-${each}`).setAttribute("aria-current", "page");
@@ -23,7 +25,7 @@ function open(view) {
 
 // ---------- Orders ----------
 
-function courierPicker(order) {
+function courierPicker(order, inDetail = false) {
   const others = state.couriers.filter((courier) => courier.point_id !== order.point_id);
   if (others.length === 0) return null;
   const select = el(
@@ -35,11 +37,12 @@ function courierPicker(order) {
   );
   const move = el("button", {
     type: "button",
-    textContent: "Mandar con otro",
+    textContent: inDetail ? "Mandar con repartidor" : "Mandar con otro",
     onclick: () =>
       attempt(async () => {
         await call("PUT", `panel/pedidos/${order.id}/repartidor`, { point_id: select.value });
         await load();
+        if (inDetail) open("orders");
         announce(
           `Pedido ${order.folio}: ahora va con ${select.selectedOptions[0].textContent}`,
           order.id,
@@ -75,7 +78,7 @@ function cancelButton(order) {
 }
 
 function ownerActions(order) {
-  const movable = order.status !== "cancelled" && order.status !== "delivered";
+  const movable = !order.uber_at && order.status !== "cancelled" && order.status !== "delivered";
   const cancellable =
     order.status !== "cancelled" && !(order.status === "delivered" && order.payment !== "none");
   if (!movable && !cancellable) return [];
@@ -107,15 +110,130 @@ function card(order) {
     ),
     el("p", {
       className: "muted",
-      textContent: `Con ${order.courier || "un repartidor que ya no está"}`,
+      textContent: order.uber_at
+        ? "Uber"
+        : order.courier
+          ? `Con ${order.courier}`
+          : "Sin repartidor",
     }),
     badges(order),
     ...destination(order),
     el("p", { className: "items", textContent: items(order) }),
+    el("button", {
+      type: "button",
+      textContent: "Ver detalle",
+      onclick: () => attempt(() => showDetail(order.id)),
+    }),
     ...ownerActions(order),
   );
   node.dataset.order = order.id;
+  node.addEventListener("click", (event) => {
+    if (!event.target.closest("button,details")) attempt(() => showDetail(order.id));
+  });
   return node;
+}
+
+const detail = find("#detail");
+let detailMap;
+function closeDetail() {
+  detailMap?.remove();
+  detailMap = null;
+  detail.hidden = true;
+  detail.replaceChildren();
+}
+
+async function showDetail(id) {
+  const path = `panel/pedidos/${id}`;
+  const { order, store, distance_m, link, qr } = await call("GET", path);
+  open("orders");
+  find("#orders-view").hidden = true;
+  detail.hidden = false;
+  detail.append(
+    el("button", { textContent: "← Pedidos", onclick: () => find("#tab-orders").click() }),
+    heading(`${title(order)} · ${pesos(order.total_cents)}`),
+    badges(order),
+    el("p", {
+      textContent: order.origin === "customer" ? "Pidió el cliente" : "Pedido del negocio",
+    }),
+    ...destination(order).filter(Boolean),
+    el("p", { textContent: items(order) }),
+  );
+  detail.querySelector("h3").focus();
+  const box = el("div", { className: "map", role: "region", "aria-label": "Negocio y domicilio" });
+  if (distance_m != null)
+    detail.append(
+      box,
+      el("p", { textContent: `Distancia en línea recta: ${(distance_m / 1000).toFixed(2)} km` }),
+    );
+  else detail.append(el("p", { textContent: "Falta un punto para mostrar la ruta." }));
+  const action = (textContent, step) =>
+    el("button", {
+      textContent,
+      onclick: () =>
+        attempt(async () => {
+          await call("POST", `${path}/${step}`);
+          await load();
+          await showDetail(id);
+        }),
+    });
+  if (!["delivered", "cancelled"].includes(order.status)) {
+    if (order.uber_at) detail.append(action("Entregado", "entregado"));
+    else {
+      const picker = courierPicker(order, true);
+      if (picker) detail.append(picker);
+      if (link && !order.out_at) {
+        const canvas = el("canvas", {
+          role: "img",
+          "aria-label": "QR de Uber",
+          className: "uber-qr",
+        });
+        detail.append(
+          el("h3", { textContent: "Enviar por Uber" }),
+          el("p", {
+            textContent:
+              "Escanea el QR con tu celular desde el negocio. Uber usará tu ubicación para recoger el pedido.",
+          }),
+          canvas,
+          el(
+            "label",
+            {},
+            "Enlace para copiar",
+            el("input", { readOnly: true, value: link, onclick: (event) => event.target.select() }),
+          ),
+          action("Ya lo pedí en Uber", "uber"),
+        );
+        drawQR(canvas, qr);
+      }
+    }
+  }
+  if (distance_m == null) return;
+  const origin = [store.lat, store.lng];
+  const home = [order.lat, order.lng];
+  detailMap = await drawMap(
+    box,
+    async () => (await call("GET", "panel/mapa")).ticket,
+    { center: origin, zoom: CLOSE },
+    "El mapa todavía no está configurado.",
+  );
+  if (!detailMap) return;
+  detailMap.fitBounds([origin, home], { padding: [40, 40], maxZoom: CLOSE });
+  L.marker(origin, { icon: pin("store"), title: "Negocio" }).addTo(detailMap);
+  L.marker(home, { icon: pin("home"), title: "Cliente" }).addTo(detailMap);
+}
+
+/** Paints the QR the server sent as rows of 1 and 0, with a white margin so phones read it. */
+function drawQR(canvas, rows) {
+  const cell = 6;
+  const margin = 4 * cell;
+  canvas.width = canvas.height = rows.length * cell + 2 * margin;
+  const pen = canvas.getContext("2d");
+  pen.fillStyle = "#fff";
+  pen.fillRect(0, 0, canvas.width, canvas.height);
+  pen.fillStyle = "#000";
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++)
+      if (row[x] === "1") pen.fillRect(margin + x * cell, margin + y * cell, cell, cell);
+  });
 }
 
 function showOrders() {
@@ -315,6 +433,182 @@ function showCouriers() {
   );
 }
 
+// ---------- The store: where it is, its fee, its zone and its catalog ----------
+
+let storeMap = null;
+let storePin = null;
+let storeLoaded = false;
+
+function markStore(where) {
+  // After panning around the world Leaflet gives longitudes past 180.
+  const point = L.latLng(where).wrap();
+  if (storePin) storePin.setLatLng(point);
+  else storePin = L.marker(point, { icon: pin("store"), keyboard: false }).addTo(storeMap);
+}
+
+async function openStoreMap(store) {
+  if (storeMap) {
+    storeMap.invalidateSize();
+    return;
+  }
+  const view = store ? { center: [store.lat, store.lng], zoom: CLOSE } : MEXICO;
+  storeMap = await drawMap(
+    find("#store-map"),
+    async () => (await call("GET", "panel/mapa")).ticket,
+    view,
+    "El mapa todavía no está listo: falta la key de Mapbox en el servidor de Mandado.",
+  );
+  find("#store-center").hidden = !storeMap;
+  if (!storeMap) return;
+  if (store) markStore([store.lat, store.lng]);
+  storeMap.on("click", (event) => markStore(event.latlng));
+}
+
+function productRow(product) {
+  const price = el("input", {
+    type: "number",
+    inputMode: "decimal",
+    min: 0,
+    step: 0.01,
+    value: product.unit_cents / 100,
+    "aria-label": `Precio de ${product.name}`,
+  });
+  const available = el("input", {
+    type: "checkbox",
+    checked: product.available,
+    "aria-label": `${product.name}: disponible`,
+  });
+  // Saved without attempt, which blocks the screen and takes the focus away from the next field. Only this row changes.
+  const save = async () => {
+    if (price.value === "") price.value = product.unit_cents / 100;
+    const changed = {
+      name: product.name,
+      unit_cents: toCents(price.value),
+      available: available.checked,
+    };
+    find("#problem").hidden = true;
+    try {
+      await call("PUT", `panel/productos/${product.id}`, changed);
+      Object.assign(product, changed);
+      find("#status").textContent = `${product.name}: guardado`;
+    } catch (error) {
+      find("#problem").textContent = error.message;
+      find("#problem").hidden = false;
+    }
+    price.value = product.unit_cents / 100;
+    available.checked = product.available;
+  };
+  price.addEventListener("change", save);
+  available.addEventListener("change", save);
+  const remove = el("button", {
+    type: "button",
+    textContent: "Quitar",
+    "aria-label": `Quitar ${product.name}`,
+  });
+  remove.addEventListener("click", () => {
+    // No dialogs in the frame: the first tap asks.
+    if (remove.dataset.sure !== "1") {
+      remove.dataset.sure = "1";
+      remove.textContent = "¿Quitar?";
+      remove.setAttribute("aria-label", `¿Quitar ${product.name}? Toca otra vez`);
+      remove.classList.add("danger");
+      setTimeout(() => {
+        delete remove.dataset.sure;
+        remove.textContent = "Quitar";
+        remove.setAttribute("aria-label", `Quitar ${product.name}`);
+        remove.classList.remove("danger");
+      }, 5000);
+      return;
+    }
+    attempt(async () => {
+      await call("DELETE", `panel/productos/${product.id}`);
+      await loadStore();
+      find("#status").textContent = `${product.name}: quitado`;
+      find("#product-name").focus();
+    });
+  });
+  return el(
+    "li",
+    { className: "product" },
+    el("span", { className: "name", textContent: product.name }),
+    price,
+    el("label", { className: "check" }, available, "Disponible"),
+    remove,
+  );
+}
+
+async function loadStore() {
+  const { store, products } = await call("GET", "panel/tienda");
+  find("#store-empty").hidden = Boolean(store) && products.length > 0;
+  find("#catalog").replaceChildren(...products.map(productRow));
+  if (!storeLoaded && store) {
+    find("#store-fee").value = store.delivery_cents / 100;
+    find("#store-radius").value = store.radius_m / 1000;
+  }
+  storeLoaded = true;
+  await openStoreMap(store);
+}
+
+find("#store-center").addEventListener("click", () => markStore(storeMap.getCenter()));
+
+find("#store-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  find("#store-saved").textContent = "";
+  const problem = find("#store-problem");
+  problem.hidden = Boolean(storePin);
+  if (!storePin) {
+    problem.textContent = storeMap
+      ? "Toca en el mapa dónde está tu negocio."
+      : "Sin el mapa no se puede marcar tu negocio todavía.";
+    return;
+  }
+  const point = storePin.getLatLng();
+  attempt(async () => {
+    await call("PUT", "panel/tienda", {
+      lat: point.lat,
+      lng: point.lng,
+      delivery_cents: toCents(find("#store-fee").value || "0"),
+      radius_m: Math.round(Number(find("#store-radius").value || "0") * 1000),
+    });
+    find("#store-saved").textContent = "Guardado.";
+    await loadStore();
+  });
+});
+
+// Each new product carries its own id: sent again after a lost answer, it is saved once.
+let productId = crypto.randomUUID();
+find("#product-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const name = find("#product-name");
+  const price = find("#product-price");
+  const problem = find("#product-problem");
+  const gap =
+    name.value.trim() === ""
+      ? ["Escribe el nombre del producto.", name]
+      : price.value === ""
+        ? ["Escribe el precio del producto.", price]
+        : null;
+  problem.hidden = !gap;
+  if (gap) {
+    problem.textContent = gap[0];
+    gap[1].focus();
+    return;
+  }
+  attempt(async () => {
+    const product = await call("POST", "panel/productos", {
+      id: productId,
+      name: name.value,
+      unit_cents: toCents(price.value),
+      available: true,
+    });
+    productId = crypto.randomUUID();
+    find("#product-form").reset();
+    await loadStore();
+    find("#status").textContent = `${product.name}: agregado`;
+    name.focus();
+  });
+});
+
 // ---------- Loading ----------
 
 async function load() {
@@ -334,6 +628,10 @@ find("#tab-new").addEventListener("click", () => open("new"));
 find("#tab-couriers").addEventListener("click", () => {
   open("couriers");
   attempt(load);
+});
+find("#tab-store").addEventListener("click", () => {
+  open("store");
+  attempt(loadStore);
 });
 find("#refresh").addEventListener("click", () => attempt(load));
 // Even when the first load fails, SALE must hear the screen works: the error and Actualizar stay on it.

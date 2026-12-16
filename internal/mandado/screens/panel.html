@@ -5,7 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Mandado</title>
     <link rel="stylesheet" href="ui/sale.css" />
+    <link rel="stylesheet" href="vendor/leaflet.css" />
     <link rel="stylesheet" href="mandado.css" />
+    <script src="vendor/leaflet.js"></script>
     <script type="module" src="panel.js"></script>
   </head>
   <body class="merchant full" data-sale-origin="{{.SaleOrigin}}">
@@ -13,11 +15,13 @@
       <button id="tab-orders" type="button" aria-current="page">Pedidos</button>
       <button id="tab-new" type="button">Nuevo pedido</button>
       <button id="tab-couriers" type="button">Repartidores</button>
+      <button id="tab-store" type="button">Tu negocio</button>
     </nav>
     <p id="problem" class="problem" role="alert" hidden></p>
     <p id="loading" class="muted">Cargando…</p>
     <p id="status" class="visually-hidden" role="status"></p>
 
+    <section id="detail" class="stack" hidden></section>
     <section id="orders-view" class="stack" aria-label="Pedidos" hidden>
       <div class="head">
         <h1>Pedidos</h1>
@@ -88,6 +92,43 @@
         Todavía no tienes repartidores. En SALE Negocio crea un QR para cada uno y enciende Mandado para tu equipo en
         ese QR. Cuando tu repartidor abra Mandado una vez en SALE Cobros, aparece aquí.
       </p>
+    </section>
+
+    <section id="store-view" class="stack" aria-label="Tu negocio" hidden>
+      <h1>Tu negocio</h1>
+      <p id="store-empty" class="card muted" hidden>
+        Marca tu negocio en el mapa y agrega productos para que tus clientes pidan.
+      </p>
+      <form id="store-form" class="card stack" novalidate>
+        <h2>Dónde estás y hasta dónde entregas</h2>
+        <p class="muted">Acerca el mapa hasta tu calle y toca donde está tu negocio.</p>
+        <div id="store-map" class="map" role="region" aria-label="Mapa para marcar tu negocio"></div>
+        <button id="store-center" type="button" hidden>Marcar el centro del mapa</button>
+        <label>Envío fijo
+          <input id="store-fee" type="number" inputmode="decimal" min="0" step="0.01" value="0" />
+        </label>
+        <label>Entregas hasta (km)
+          <input id="store-radius" type="number" inputmode="decimal" min="0.1" max="50" step="0.1" value="3" />
+        </label>
+        <p id="store-problem" class="problem" role="alert" hidden></p>
+        <button class="primary" type="submit">Guardar</button>
+        <p id="store-saved" class="ok" role="status"></p>
+      </form>
+      <section class="card stack" aria-labelledby="catalog-title">
+        <h2 id="catalog-title">Catálogo</h2>
+        <p class="muted">Lo que tus clientes pueden pedir. Quita la marca de «Disponible» si hoy no hay.</p>
+        <ul id="catalog" class="stack"></ul>
+        <form id="product-form" class="line product-new" novalidate>
+          <label>Producto
+            <input id="product-name" maxlength="60" autocomplete="off" />
+          </label>
+          <label>Precio
+            <input id="product-price" type="number" inputmode="decimal" min="0" step="0.01" />
+          </label>
+          <button type="submit">Agregar</button>
+        </form>
+        <p id="product-problem" class="problem" role="alert" hidden></p>
+      </section>
     </section>
   </body>
 </html>

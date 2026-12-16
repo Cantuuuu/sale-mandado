@@ -9,3 +9,5 @@ Lo que costó trabajo al construir Mandado sobre `sale-modulo`, para que la plan
 - **`sale:ready` si la primera carga falla.** `attempt` de `sale.js` enseña el error, pero si `ready()` va después de cargar, SALE da la pantalla por rota. Hay que mandarlo en un `finally`.
 - **SALE de desarrollo compartido.** Varios módulos en la misma computadora comparten el contenedor `sale` y el banco simulado, que aprueba el último cobro. `make sale` lo recrea solo con tu módulo. Para que convivan: `SALE_DEV_MODULES=uno=http://localhost:8782,otro=http://localhost:8792`, y avisarse antes de correr e2e de pago.
 - **Capturas en Windows.** `capturas.spec.ts` necesita `MODULE_ID` en el ambiente para `docker compose exec`, y `make conforme` necesita `MSYS_NO_PATHCONV=1` en Git Bash.
+- **Un QR para cliente y equipo.** Al renombrarlo conserva el campo `module`. Si lo vacías, el cliente deja de ver el catálogo.
+- **Imágenes privadas en el marco.** Un `<img>` no manda el pase y la política del marco bloquea `data:`. El QR de Uber llega como filas de 1 y 0 junto con el detalle y la pantalla lo pinta en un lienzo.

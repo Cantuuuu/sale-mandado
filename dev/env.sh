@@ -8,3 +8,5 @@ export MODULE_DATABASE_URL="postgres://modulo:dev@127.0.0.1:54339/modulo_$MODULE
 export MODULE_TEST_DATABASE_URL="$MODULE_DATABASE_URL"
 # En Linux, Docker no alcanza el 127.0.0.1 de la computadora.
 case "$(uname)" in Linux) export MODULE_ADDR=:8782 ;; *) export MODULE_ADDR=127.0.0.1:8782 ;; esac
+# Sin key de Mapbox, el mapa sale de un sustituto gris en el 8783: make e2e lo levanta (e2e/mapbox-falso.mjs).
+if [ -z "${MAPBOX_TOKEN:-}" ]; then export MAPBOX_TOKEN=dev MAPBOX_URL=http://127.0.0.1:8783; fi

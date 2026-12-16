@@ -18,17 +18,18 @@ type Seed = {
 
 async function send(panel: FrameLocator, seed: Seed) {
   await panel.getByRole("button", { name: "Nuevo pedido" }).click();
-  await panel.getByLabel(/^Para/).fill(seed.para);
-  await panel.getByLabel("Domicilio").fill(seed.address);
-  await panel.getByLabel("Referencias").fill(seed.reference);
+  const form = panel.locator("#order-form");
+  await form.getByLabel(/^Para/).fill(seed.para);
+  await form.getByLabel("Domicilio").fill(seed.address);
+  await form.getByLabel("Referencias").fill(seed.reference);
   for (const [index, [name, quantity, price]] of seed.lines.entries()) {
     if (index > 0) await panel.getByRole("button", { name: "Agregar producto" }).click();
-    await panel.getByLabel("Nombre", { exact: true }).nth(index).fill(name);
-    await panel.getByLabel("Cant.").nth(index).fill(quantity);
-    await panel.getByLabel("Precio").nth(index).fill(price);
+    await form.getByLabel("Nombre", { exact: true }).nth(index).fill(name);
+    await form.getByLabel("Cant.").nth(index).fill(quantity);
+    await form.getByLabel("Precio").nth(index).fill(price);
   }
-  await panel.getByLabel("Envío").fill("25");
-  await panel
+  await form.getByLabel("Envío").fill("25");
+  await form
     .getByRole("combobox", { name: "Repartidor", exact: true })
     .selectOption({ label: seed.courier });
   await panel.getByRole("button", { name: "Mandar pedido" }).click();

@@ -6,7 +6,7 @@ import { openTeamScreen } from "./sale";
 const BOARD = "http://localhost:8780";
 let counter = 0;
 
-type Qr = { id: string; slug: string; name: string; team_modules: string[] };
+type Qr = { id: string; slug: string; name: string; module: string; team_modules: string[] };
 
 async function qrs(page: Page): Promise<Qr[]> {
   const response = await page.request.get("/api/merchant/qrs");
@@ -16,7 +16,7 @@ async function qrs(page: Page): Promise<Qr[]> {
 
 async function offerToTeam(page: Page, qr: Qr, name: string, module: string) {
   const response = await page.request.patch(`/api/merchant/qrs/${qr.id}`, {
-    data: { name, active: true, module: "", team_modules: [module], team_amount: true },
+    data: { name, active: true, module: qr.module, team_modules: [module], team_amount: true },
   });
   expect(response.ok(), await response.text()).toBe(true);
 }

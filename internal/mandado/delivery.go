@@ -97,7 +97,7 @@ func MarkPaid(ctx context.Context, tx pgx.Tx, paid sale.Payment) error {
 		return nil
 	}
 	// Paid after the store closed it as cash: one of the two goes back.
-	tag, err := tx.Exec(ctx, `UPDATE orders SET payment_id = $3, paid_at = $4, cancelled_at = NULL,
+	tag, err := tx.Exec(ctx, `UPDATE orders SET payment_id = $3, paid_at = $4, cancelled_at = NULL, pending_payment = false,
 			extra_payments = extra_payments + (closed_outside_at IS NOT NULL)::int
 		WHERE id = $1 AND install_id = $2 AND paid_at IS NULL`,
 		id, paid.InstallID, paid.PaymentID, paid.PaidAt)
@@ -121,7 +121,7 @@ func MarkClosedOutside(ctx context.Context, tx pgx.Tx, closed sale.Payment) erro
 		return nil
 	}
 	if _, err := tx.Exec(ctx, `UPDATE orders SET closed_outside_at = $3, cancelled_at = NULL
-		WHERE id = $1 AND install_id = $2 AND paid_at IS NULL AND closed_outside_at IS NULL`,
+		WHERE id = $1 AND install_id = $2 AND NOT pending_payment AND paid_at IS NULL AND closed_outside_at IS NULL`,
 		id, closed.InstallID, closed.PaidAt); err != nil {
 		return fmt.Errorf("record payment outside SALE: %w", err)
 	}
