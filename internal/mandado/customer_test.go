@@ -36,6 +36,18 @@ func TestCustomerOrderUsesStorePricesAndStaysHiddenUntilPaid(t *testing.T) {
 		}
 	}
 	proposals := m.core.Proposals()
+	for _, changed := range []string{
+		strings.Replace(body, "20.59", "21.59", 1),
+		strings.Replace(body, product, uuid.NewString(), 1),
+		strings.Replace(body, "Calle 1", "Calle 2", 1),
+	} {
+		if w := m.do("POST", "/pedir/pedido", changed); w.Code < 400 || w.Code >= 500 {
+			t.Errorf("changed retry: %d", w.Code)
+		}
+	}
+	if len(m.core.Proposals()) != len(proposals) {
+		t.Error("a different request reused the saved order")
+	}
 	if len(proposals) != 2 {
 		t.Fatalf("got %d proposals", len(proposals))
 	}

@@ -55,7 +55,9 @@ Necesitas Docker, Go, Node y pnpm. Corre `make dev` y abre http://localhost:8780
 
 Copia `infra/produccion.env.example` como `infra/produccion.env` y llénalo. En Git Bash corre `make mapbox` y escribe la llave en el campo oculto. Se guarda en Secret Manager. Corre `make publicar` para que Cloud Run la reciba como `MAPBOX_TOKEN`. Repite ambos pasos para cambiarla.
 
-La primera vez, sigue con `make registro DIRECCION=<la dirección que te dio>` y `make secreto`. Pide a SALE que revise la pantalla del cliente, los datos guardados y la conexión con Mapbox. Antes de publicar, revisa las condiciones de Mapbox para el servidor y el logo sobre el mapa, y decide el límite de cuadros por tienda.
+La primera vez, sigue con `make registro DIRECCION=<la dirección que te dio>` y `make secreto`. Pide a SALE que revise la pantalla del cliente, los datos guardados y la conexión con Mapbox.
+
+Antes de publicar, decide el límite de cuadros por tienda y revisa que tu plan permita servirlos desde Mandado. Las reglas generales de Mapbox exigen el logo y la atribución de texto para sus mapas. La pantalla actual muestra los créditos de texto. Falta acordar cómo incluir el logo y los enlaces de atribución dentro del marco de SALE. [Reglas de atribución de Mapbox](https://docs.mapbox.com/help/dive-deeper/attribution/).
 
 ## Licencia
 

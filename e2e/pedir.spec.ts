@@ -49,8 +49,13 @@ test("el cliente elige su domicilio, paga y el dueño ve el pedido pagado", asyn
       timeout: 1000,
     });
   }).toPass();
+  await page.route("**/uber.png", (route) => route.abort(), { times: 1 });
   await order.getByText("Ver detalle").click();
   const detail = panel.locator("#detail");
+  await expect(detail.getByText("No se pudo cargar el QR. Usa el enlace.")).toBeVisible();
+  await expect(detail.getByLabel("Enlace para copiar")).toHaveValue(
+    /^https:\/\/m\.uber\.com\/ul\//,
+  );
   await expect(detail.locator(".pin")).toHaveCount(2);
   await detail.locator("select").selectOption({ label: "Moto 1" });
   await detail.getByText("Mandar con repartidor").click();

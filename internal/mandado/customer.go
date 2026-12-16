@@ -138,30 +138,11 @@ func (s *Service) proposeCustomerOrder(ctx context.Context, customer sale.Custom
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))`, install); err != nil {
 			return err
 		}
-		var total int64
-		var pending bool
-		err := tx.QueryRow(ctx, `SELECT total_cents, pending_payment FROM orders
-			WHERE id = $1 AND install_id = $2 AND qr_point_id = $3 AND origin = 'customer'`,
-			in.ID, install, customer.Point.ID).Scan(&total, &pending)
-		if err == nil {
-			if !pending {
-				return ErrAlreadyPaid
-			}
-			proposalID, err = s.customerProposal(ctx, customer, pass, in.ID, total)
-			return err
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
 		order, total, err := priceCustomerOrder(ctx, tx, install, in)
 		if err != nil {
 			return err
 		}
 		lines, err := json.Marshal(order.Lines)
-		if err != nil {
-			return err
-		}
-		proposalID, err = s.customerProposal(ctx, customer, pass, in.ID, total)
 		if err != nil {
 			return err
 		}
@@ -173,10 +154,27 @@ func (s *Service) proposeCustomerOrder(ctx context.Context, customer sale.Custom
 		if err != nil {
 			return fmt.Errorf("save customer order: %w", err)
 		}
-		if tag.RowsAffected() != 1 {
-			return ErrInvalidOrder
+		if tag.RowsAffected() == 0 {
+			// A lost response can be retried only for the same destination and priced basket.
+			var pending bool
+			err = tx.QueryRow(ctx, `SELECT pending_payment FROM orders
+				WHERE id = $1 AND install_id = $2 AND qr_point_id = $3 AND origin = 'customer'
+				AND recipient = $4 AND address = $5 AND reference = $6 AND lines = $7
+				AND delivery_cents = $8 AND lat = $9 AND lng = $10 FOR UPDATE`,
+				in.ID, install, customer.Point.ID, order.Recipient, order.Address, order.Reference,
+				lines, order.DeliveryCents, in.Lat, in.Lng).Scan(&pending)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrInvalidOrder
+			}
+			if err != nil {
+				return err
+			}
+			if !pending {
+				return ErrAlreadyPaid
+			}
 		}
-		return nil
+		proposalID, err = s.customerProposal(ctx, customer, pass, in.ID, total)
+		return err
 	})
 	return proposalID, err
 }

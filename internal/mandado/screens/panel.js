@@ -203,7 +203,14 @@ async function showDetail(id) {
           ),
           action("Ya lo pedí en Uber", "uber"),
         );
-        await drawQR(canvas, `${path}/uber.png`);
+        drawQR(canvas, `${path}/uber.png`).catch(() => {
+          canvas.replaceWith(
+            el("p", {
+              role: "alert",
+              textContent: "No se pudo cargar el QR. Usa el enlace.",
+            }),
+          );
+        });
       }
     }
   }
@@ -223,13 +230,18 @@ async function showDetail(id) {
 }
 
 async function drawQR(canvas, path) {
-  const response = await fetch(path, { headers: { Authorization: `Bearer ${panelPass}` } });
-  if (!response.ok) throw new Error("No se pudo cargar el QR. Usa el enlace.");
+  canvas.hidden = true;
+  const response = await fetch(path, {
+    headers: { Authorization: `Bearer ${panelPass}` },
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw new Error("QR unavailable");
   const bitmap = await createImageBitmap(await response.blob());
   canvas.width = bitmap.width;
   canvas.height = bitmap.height;
   canvas.getContext("2d").drawImage(bitmap, 0, 0);
   bitmap.close();
+  canvas.hidden = false;
 }
 
 function showOrders() {
