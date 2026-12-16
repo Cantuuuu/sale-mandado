@@ -27,7 +27,10 @@ const payments = {
 };
 
 export function badges(order) {
-  const [status, statusLook] = statuses[order.status];
+  const [status, statusLook] =
+    order.uber_at && order.status === "out"
+      ? ["En camino por Uber", "low"]
+      : statuses[order.status];
   const shown = [el("span", { className: `badge ${statusLook}`, textContent: status })];
   if (order.status !== "cancelled" || order.payment !== "none") {
     const [payment, paymentLook] = payments[order.payment];

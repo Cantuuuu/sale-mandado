@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="vendor/leaflet.css" />
     <link rel="stylesheet" href="mandado.css" />
     <script src="vendor/leaflet.js"></script>
+    <script type="module" src="panel-pass.js"></script>
     <script type="module" src="panel.js"></script>
   </head>
   <body class="merchant full" data-sale-origin="{{.SaleOrigin}}">
@@ -21,6 +22,7 @@
     <p id="loading" class="muted">Cargando…</p>
     <p id="status" class="visually-hidden" role="status"></p>
 
+    <section id="detail" class="stack" hidden></section>
     <section id="orders-view" class="stack" aria-label="Pedidos" hidden>
       <div class="head">
         <h1>Pedidos</h1>

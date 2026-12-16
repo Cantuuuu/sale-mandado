@@ -35,6 +35,10 @@ type NewOrder struct {
 
 // Order is how both screens see an order.
 type Order struct {
+	Lat           *float64   `json:"lat,omitempty"`
+	Lng           *float64   `json:"lng,omitempty"`
+	UberAt        *time.Time `json:"uber_at,omitempty"`
+	Origin        string     `json:"origin"`
 	ID            uuid.UUID  `json:"id"`
 	Folio         int        `json:"folio"`
 	PointID       uuid.UUID  `json:"point_id"`
@@ -161,7 +165,7 @@ var orderColumns = `
 	CASE WHEN o.cancelled_at IS NOT NULL THEN 'cancelled' WHEN o.delivered_at IS NOT NULL THEN 'delivered'
 		WHEN o.returned_at IS NOT NULL THEN 'returned' WHEN o.out_at IS NOT NULL THEN 'out' ELSE 'pending' END,
 	CASE WHEN o.paid_at IS NOT NULL THEN 'paid' WHEN o.closed_outside_at IS NOT NULL THEN 'cash' ELSE 'none' END,
-	o.extra_payments, ` + stillOpen + `, o.forgotten_at IS NOT NULL
+	o.extra_payments, ` + stillOpen + `, o.forgotten_at IS NOT NULL, o.lat, o.lng, o.uber_at, o.origin
 	FROM orders o LEFT JOIN couriers c ON c.install_id = o.install_id AND c.point_id = o.point_id`
 
 func (s *Service) query(ctx context.Context, sql string, args ...any) ([]Order, error) {
@@ -176,7 +180,7 @@ func (s *Service) query(ctx context.Context, sql string, args ...any) ([]Order, 
 		var lines []byte
 		if err := rows.Scan(&o.ID, &o.Folio, &o.PointID, &o.Courier, &o.Recipient, &o.Address, &o.Reference, &o.Note, &lines,
 			&o.DeliveryCents, &o.TotalCents, &o.CreatedAt, &o.OutAt, &o.DeliveredAt, &o.Status, &o.Payment,
-			&o.ExtraPayments, &o.Open, &o.Forgotten); err != nil {
+			&o.ExtraPayments, &o.Open, &o.Forgotten, &o.Lat, &o.Lng, &o.UberAt, &o.Origin); err != nil {
 			return nil, fmt.Errorf("read orders: %w", err)
 		}
 		if err := json.Unmarshal(lines, &o.Lines); err != nil {
@@ -255,7 +259,7 @@ func (s *Service) Reassign(ctx context.Context, install, id, point uuid.UUID) er
 	}
 	return s.change(ctx, install, id, `
 		UPDATE orders o SET point_id = $3, out_at = NULL, out_by = NULL, returned_at = NULL, returned_by = NULL
-		WHERE o.install_id = $1 AND o.id = $2 AND NOT o.pending_payment AND o.cancelled_at IS NULL AND o.delivered_at IS NULL`, point)
+		WHERE o.install_id = $1 AND o.id = $2 AND NOT o.pending_payment AND o.uber_at IS NULL AND o.cancelled_at IS NULL AND o.delivered_at IS NULL`, point)
 }
 
 // Cancel closes an order unless it was already delivered and paid. A paid one shows as cancelled and paid: the store returns the money.

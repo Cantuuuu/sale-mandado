@@ -7,6 +7,12 @@
   --low-ink: #7a4f00;
 }
 
+.uber-qr {
+  width: min(100%, 320px);
+  height: auto;
+  image-rendering: pixelated;
+}
+
 body.team {
   padding: 16px;
 }

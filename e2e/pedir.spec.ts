@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openCourierScreen } from "./repartidores";
 import { openCustomerScreen, openMerchantScreen, pay } from "./sale";
 
 const MODULE = "mandado";
@@ -6,6 +7,7 @@ const MODULE = "mandado";
 test("el cliente elige su domicilio, paga y el dueño ve el pedido pagado", async ({ page }) => {
   const product = `Pan ${Date.now()}`;
   const address = `Calle Roble ${Date.now()}`;
+  await openCourierScreen(page, MODULE, "Moto 1");
   let panel = await openMerchantScreen(page, MODULE);
   await panel.getByRole("button", { name: "Tu negocio" }).click();
   await panel.getByRole("button", { name: "Marcar el centro del mapa" }).click();
@@ -47,4 +49,18 @@ test("el cliente elige su domicilio, paga y el dueño ve el pedido pagado", asyn
       timeout: 1000,
     });
   }).toPass();
+  await order.getByText("Ver detalle").click();
+  const detail = panel.locator("#detail");
+  await expect(detail.locator(".pin")).toHaveCount(2);
+  await detail.locator("select").selectOption({ label: "Moto 1" });
+  await detail.getByText("Mandar con repartidor").click();
+  const courier = await openCourierScreen(page, MODULE, "Moto 1");
+  await expect(courier.getByText(address)).toBeVisible();
+  panel = await openMerchantScreen(page, MODULE);
+  await panel.locator(".order").filter({ hasText: address }).getByText("Ver detalle").click();
+  await expect(detail.getByRole("img", { name: "QR de Uber" })).toBeVisible();
+  await detail.getByText("Ya lo pedí en Uber").click();
+  await expect(detail.getByText("En camino por Uber")).toBeVisible();
+  await detail.getByRole("button", { name: "Entregado" }).click();
+  await expect(detail.getByText("Entregado")).toBeVisible();
 });

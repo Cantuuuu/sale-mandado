@@ -2,6 +2,7 @@
 
 import { announce, badges, destination, el, heading, items, title } from "./common.js";
 import { CLOSE, drawMap, L, MEXICO, pin } from "./map.js";
+import { panelPass } from "./panel-pass.js";
 import { attempt, call, pesos, ready, toCents } from "./ui/sale.js";
 
 const find = (selector) => document.querySelector(selector);
@@ -14,6 +15,7 @@ let formReady = false;
 let orderId = crypto.randomUUID();
 
 function open(view) {
+  closeDetail();
   for (const each of views) {
     find(`#${each}-view`).hidden = each !== view;
     if (each === view) find(`#tab-${each}`).setAttribute("aria-current", "page");
@@ -24,7 +26,7 @@ function open(view) {
 
 // ---------- Orders ----------
 
-function courierPicker(order) {
+function courierPicker(order, inDetail = false) {
   const others = state.couriers.filter((courier) => courier.point_id !== order.point_id);
   if (others.length === 0) return null;
   const select = el(
@@ -36,11 +38,12 @@ function courierPicker(order) {
   );
   const move = el("button", {
     type: "button",
-    textContent: "Mandar con otro",
+    textContent: inDetail ? "Mandar con repartidor" : "Mandar con otro",
     onclick: () =>
       attempt(async () => {
         await call("PUT", `panel/pedidos/${order.id}/repartidor`, { point_id: select.value });
         await load();
+        if (inDetail) open("orders");
         announce(
           `Pedido ${order.folio}: ahora va con ${select.selectedOptions[0].textContent}`,
           order.id,
@@ -76,7 +79,7 @@ function cancelButton(order) {
 }
 
 function ownerActions(order) {
-  const movable = order.status !== "cancelled" && order.status !== "delivered";
+  const movable = !order.uber_at && order.status !== "cancelled" && order.status !== "delivered";
   const cancellable =
     order.status !== "cancelled" && !(order.status === "delivered" && order.payment !== "none");
   if (!movable && !cancellable) return [];
@@ -108,15 +111,125 @@ function card(order) {
     ),
     el("p", {
       className: "muted",
-      textContent: `Con ${order.courier || "un repartidor que ya no está"}`,
+      textContent: order.uber_at
+        ? "Uber"
+        : order.courier
+          ? `Con ${order.courier}`
+          : "Sin repartidor",
     }),
     badges(order),
     ...destination(order),
     el("p", { className: "items", textContent: items(order) }),
+    el("button", {
+      type: "button",
+      textContent: "Ver detalle",
+      onclick: () => attempt(() => showDetail(order.id)),
+    }),
     ...ownerActions(order),
   );
   node.dataset.order = order.id;
+  node.addEventListener("click", (event) => {
+    if (!event.target.closest("button,details")) attempt(() => showDetail(order.id));
+  });
   return node;
+}
+
+const detail = find("#detail");
+let detailMap;
+function closeDetail() {
+  detailMap?.remove();
+  detailMap = null;
+  detail.hidden = true;
+  detail.replaceChildren();
+}
+
+async function showDetail(id) {
+  const path = `panel/pedidos/${id}`;
+  const { order, store, distance_m, link } = await call("GET", path);
+  open("orders");
+  find("#orders-view").hidden = true;
+  detail.hidden = false;
+  detail.append(
+    el("button", { textContent: "← Pedidos", onclick: () => find("#tab-orders").click() }),
+    heading(`${title(order)} · ${pesos(order.total_cents)}`),
+    badges(order),
+    el("p", {
+      textContent: order.origin === "customer" ? "Pidió el cliente" : "Pedido del negocio",
+    }),
+    ...destination(order).filter(Boolean),
+    el("p", { textContent: items(order) }),
+  );
+  detail.querySelector("h3").focus();
+  const box = el("div", { className: "map", role: "region", "aria-label": "Negocio y domicilio" });
+  if (distance_m != null)
+    detail.append(
+      box,
+      el("p", { textContent: `Distancia en línea recta: ${(distance_m / 1000).toFixed(2)} km` }),
+    );
+  else detail.append(el("p", { textContent: "Falta un punto para mostrar la ruta." }));
+  const action = (textContent, step) =>
+    el("button", {
+      textContent,
+      onclick: () =>
+        attempt(async () => {
+          await call("POST", path + "/" + step);
+          await load();
+          await showDetail(id);
+        }),
+    });
+  if (!["delivered", "cancelled"].includes(order.status)) {
+    if (order.uber_at) detail.append(action("Entregado", "entregado"));
+    else {
+      const picker = courierPicker(order, true);
+      if (picker) detail.append(picker);
+      if (link && !order.out_at) {
+        const canvas = el("canvas", {
+          role: "img",
+          "aria-label": "QR de Uber",
+          className: "uber-qr",
+        });
+        detail.append(
+          el("h3", { textContent: "Enviar por Uber" }),
+          el("p", {
+            textContent:
+              "Escanea el QR con tu celular desde el negocio. Uber usará tu ubicación para recoger el pedido.",
+          }),
+          canvas,
+          el(
+            "label",
+            {},
+            "Enlace para copiar",
+            el("input", { readOnly: true, value: link, onclick: (event) => event.target.select() }),
+          ),
+          action("Ya lo pedí en Uber", "uber"),
+        );
+        await drawQR(canvas, path + "/uber.png");
+      }
+    }
+  }
+  if (distance_m == null) return;
+  const origin = [store.lat, store.lng];
+  const home = [order.lat, order.lng];
+  detailMap = await drawMap(
+    box,
+    async () => (await call("GET", "panel/mapa")).ticket,
+    { center: origin, zoom: CLOSE },
+    "El mapa todavía no está configurado.",
+  );
+  if (!detailMap) return;
+  detailMap.fitBounds([origin, home], { padding: [40, 40], maxZoom: CLOSE });
+  L.marker(origin, { icon: pin("store"), title: "Negocio" }).addTo(detailMap);
+  L.marker(home, { icon: pin("home"), title: "Cliente" }).addTo(detailMap);
+}
+
+async function drawQR(canvas, path) {
+  const response = await fetch(path, { headers: { Authorization: `Bearer ${panelPass}` } });
+  if (!response.ok) throw new Error("No se pudo cargar el QR. Usa el enlace.");
+  const bitmap = await createImageBitmap(await response.blob());
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  canvas.getContext("2d").drawImage(bitmap, 0, 0);
+  bitmap.close();
 }
 
 function showOrders() {
