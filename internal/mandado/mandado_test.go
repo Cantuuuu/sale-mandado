@@ -433,6 +433,9 @@ func TestTodaysSummaryPerCourier(t *testing.T) {
 func TestDeliveryDataIsForgottenAfter30Days(t *testing.T) {
 	m := newModule(t)
 	old, recent, open := m.create(t, m.moto1.Point.ID), m.create(t, m.moto1.Point.ID), m.create(t, m.moto1.Point.ID)
+	if _, err := m.db.Exec(t.Context(), `UPDATE orders SET lat=20,lng=-100 WHERE install_id=$1`, m.install); err != nil {
+		t.Fatal(err)
+	}
 	m.pay(t, old, "e-1")
 	m.pay(t, recent, "e-2")
 	for id, delivered := range map[uuid.UUID]string{old.ID: "31 days", recent.ID: "29 days"} {
@@ -447,6 +450,10 @@ func TestDeliveryDataIsForgottenAfter30Days(t *testing.T) {
 		t.Fatal(err)
 	}
 	var address, recipient, reference string
+	var retained int
+	if err := m.db.QueryRow(t.Context(), `SELECT count(*) FROM orders WHERE lat IS NOT NULL OR lng IS NOT NULL`).Scan(&retained); err != nil || retained != 2 {
+		t.Fatalf("retained points: %d %v", retained, err)
+	}
 	var lines int
 	if err := m.db.QueryRow(t.Context(), `SELECT address, recipient, reference, jsonb_array_length(lines) FROM orders WHERE id = $1`, old.ID).Scan(&address, &recipient, &reference, &lines); err != nil {
 		t.Fatal(err)

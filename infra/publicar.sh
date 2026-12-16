@@ -22,6 +22,22 @@ account="$name-run@$PROYECTO.iam.gserviceaccount.com"
 g() { gcloud "$@" --project "$PROYECTO" --quiet; }
 exists() { g "$@" >/dev/null 2>&1; }
 
+if [ "${1:-}" = mapbox ]; then
+  set +x
+  IFS= read -rsp "Llave de Mapbox: " token
+  echo
+  [[ -n $token ]] || { echo "Falta la llave." >&2; exit 1; }
+  g services enable secretmanager.googleapis.com >/dev/null
+  if exists secrets describe "$name-mapbox"; then
+    printf %s "$token" | g secrets versions add "$name-mapbox" --data-file=- >/dev/null
+  else
+    printf %s "$token" | g secrets create "$name-mapbox" --data-file=- >/dev/null
+  fi
+  unset token
+  echo "Llave guardada. Corre make publicar para usarla."
+  exit 0
+fi
+
 if [ "${1:-}" = secreto ]; then
   # Read hidden so the secret never lands in the terminal history or on screen.
   read -rsp "Secreto que te contestó make registro para $name: " secret && echo
@@ -33,6 +49,7 @@ if [ "${1:-}" = secreto ]; then
   exit 0
 fi
 
+exists secrets describe "$name-mapbox" || { echo "Primero corre make mapbox." >&2; exit 1; }
 echo "1/6 Servicios de Google Cloud"
 g services enable run.googleapis.com sqladmin.googleapis.com artifactregistry.googleapis.com \
   secretmanager.googleapis.com iam.googleapis.com >/dev/null
@@ -98,7 +115,7 @@ fi
 g projects add-iam-policy-binding "$PROYECTO" --member "serviceAccount:$account" \
   --role roles/cloudsql.client --condition None >/dev/null
 # Each module reads only its own secrets.
-for secret in "$name-database-url" "$name-sale-secret"; do
+for secret in "$name-database-url" "$name-sale-secret" "$name-mapbox"; do
   g secrets add-iam-policy-binding "$secret" --member "serviceAccount:$account" \
     --role roles/secretmanager.secretAccessor >/dev/null
 done
@@ -126,7 +143,7 @@ echo "6/6 Servidor"
 g run deploy "$name" --region "$region" --image "$image" --service-account "$account" \
   --allow-unauthenticated --set-cloudsql-instances "$connection" --min-instances 0 --max-instances 3 \
   --set-env-vars "SALE_CORE_URL=$SALE_CORE_URL,SALE_ORIGIN=$SALE_ORIGIN,SALE_COBROS_ORIGIN=$SALE_COBROS_ORIGIN,SALE_NEGOCIO_ORIGIN=$SALE_NEGOCIO_ORIGIN" \
-  --set-secrets "MODULE_DATABASE_URL=$name-database-url:latest,SALE_MODULE_SECRET=$name-sale-secret:latest" >/dev/null
+  --set-secrets "MODULE_DATABASE_URL=$name-database-url:latest,SALE_MODULE_SECRET=$name-sale-secret:latest,MAPBOX_TOKEN=$name-mapbox:latest" >/dev/null
 
 url=$(g run services describe "$name" --region "$region" --format 'value(status.url)')
 echo

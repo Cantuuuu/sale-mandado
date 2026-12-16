@@ -63,6 +63,10 @@ audit: ## Vulnerabilidades conocidas en dependencias
 publicar: ## Publica en Google Cloud (Cloud Run y Cloud SQL) con infra/produccion.env. La primera vez lo crea todo
 	infra/publicar.sh
 
+.PHONY: mapbox
+mapbox: ## Guarda la llave de Mapbox en Secret Manager
+	@infra/publicar.sh mapbox
+
 secreto: ## Guarda en Google Cloud el secreto que te contestó make registro
 	infra/publicar.sh secreto
 

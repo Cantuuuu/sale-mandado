@@ -292,7 +292,7 @@ func (s *Service) change(ctx context.Context, install, id uuid.UUID, sql string,
 // Forget blanks the personal data of orders closed more than ForgetAfterDays ago. Lines and amounts stay; open orders keep it.
 func (s *Service) Forget(ctx context.Context) error {
 	_, err := s.db.Exec(ctx, `
-		UPDATE orders o SET recipient = '', address = '', reference = '', note = '', forgotten_at = now()
+		UPDATE orders o SET recipient = '', address = '', reference = '', note = '', lat = NULL, lng = NULL, forgotten_at = now()
 		WHERE o.forgotten_at IS NULL AND coalesce(o.delivered_at, o.cancelled_at) < now() - make_interval(days => $1)
 			AND NOT `+stillOpen, ForgetAfterDays)
 	if err != nil {

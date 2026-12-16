@@ -172,7 +172,7 @@ async function showDetail(id) {
       textContent,
       onclick: () =>
         attempt(async () => {
-          await call("POST", path + "/" + step);
+          await call("POST", `${path}/${step}`);
           await load();
           await showDetail(id);
         }),
@@ -203,7 +203,7 @@ async function showDetail(id) {
           ),
           action("Ya lo pedí en Uber", "uber"),
         );
-        await drawQR(canvas, path + "/uber.png");
+        await drawQR(canvas, `${path}/uber.png`);
       }
     }
   }
