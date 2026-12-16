@@ -8,26 +8,26 @@ Decisions from the user (2026-12-15): one SALE QR per delivery person ("Uno por 
 
 ## Feasibility
 
-| Necesidad | ¿Se puede? | Cómo |
-|---|---|---|
-| Anotar el pedido que me hizo un cliente (WhatsApp, teléfono) | Sí | Lo captura el dueño en su panel, con sus precios y el costo de envío |
-| Mandarlo con un repartidor | Sí | Cada repartidor tiene su QR en SALE ("Moto 1"); el pedido se asigna a ese QR |
-| Que el repartidor vea solo sus entregas | Sí | Pantalla `team`: `AsTeam` da el `point` y solo se lee lo de ese QR |
-| Saber quién lo entregó | Sí | `member.id` guardado en cada cambio |
-| Cobrar "con código" en la puerta | Sí | El repartidor propone desde `team`; SALE Cobros enseña el QR de CoDi, lo manda al celular o da un enlace de 24 h |
-| Que quede pagado solo | Sí | `payment.paid` con `order_id` en `metadata` |
-| Pagó en efectivo | Sí | `payment.closed_outside`: no es un pago comprobado |
-| Ver en vivo qué falta, qué va en camino, qué se entregó y cobró | Sí | Pantalla `merchant` |
-| GPS o mapa | No | El marco no da ubicación |
-| Avisarle al cliente | No | SALE no manda avisos |
-| Que el cliente siga su pedido | Todavía no | No hay enlaces a la pantalla `customer` fuera del local |
-| Pagar después, en días | No | Es crédito (legal.md) |
+| Necesidad                                                       | ¿Se puede? | Cómo                                                                                                             |
+| --------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------- |
+| Anotar el pedido que me hizo un cliente (WhatsApp, teléfono)    | Sí         | Lo captura el dueño en su panel, con sus precios y el costo de envío                                             |
+| Mandarlo con un repartidor                                      | Sí         | Cada repartidor tiene su QR en SALE ("Moto 1"); el pedido se asigna a ese QR                                     |
+| Que el repartidor vea solo sus entregas                         | Sí         | Pantalla `team`: `AsTeam` da el `point` y solo se lee lo de ese QR                                               |
+| Saber quién lo entregó                                          | Sí         | `member.id` guardado en cada cambio                                                                              |
+| Cobrar "con código" en la puerta                                | Sí         | El repartidor propone desde `team`; SALE Cobros enseña el QR de CoDi, lo manda al celular o da un enlace de 24 h |
+| Que quede pagado solo                                           | Sí         | `payment.paid` con `order_id` en `metadata`                                                                      |
+| Pagó en efectivo                                                | Sí         | `payment.closed_outside`: no es un pago comprobado                                                               |
+| Ver en vivo qué falta, qué va en camino, qué se entregó y cobró | Sí         | Pantalla `merchant`                                                                                              |
+| GPS o mapa                                                      | No         | El marco no da ubicación                                                                                         |
+| Avisarle al cliente                                             | No         | SALE no manda avisos                                                                                             |
+| Que el cliente siga su pedido                                   | Todavía no | No hay enlaces a la pantalla `customer` fuera del local                                                          |
+| Pagar después, en días                                          | No         | Es crédito (legal.md)                                                                                            |
 
-| Pantalla | Qué enseña | Qué guarda | Con qué pase |
-|---|---|---|---|
-| Cliente (`customer`) | No la tiene | — | — |
-| Equipo (`team`) | Las entregas de su QR: para quién, domicilio, referencias, lo que lleva, total y estado | "Salí", "Entregado", "No lo recibieron", con `member.id`; propone el cobro | El del equipo, revisado en cada solicitud; solo su QR |
-| Dueño (`merchant`) | Todos los pedidos, repartidores y su corte del día | Pedidos nuevos, a quién van, cancelar | El del dueño; no propone |
+| Pantalla             | Qué enseña                                                                              | Qué guarda                                                                 | Con qué pase                                          |
+| -------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Cliente (`customer`) | No la tiene                                                                             | —                                                                          | —                                                     |
+| Equipo (`team`)      | Las entregas de su QR: para quién, domicilio, referencias, lo que lleva, total y estado | "Salí", "Entregado", "No lo recibieron", con `member.id`; propone el cobro | El del equipo, revisado en cada solicitud; solo su QR |
+| Dueño (`merchant`)   | Todos los pedidos, repartidores y su corte del día                                      | Pedidos nuevos, a quién van, cancelar                                      | El del dueño; no propone                              |
 
 ## Key Decisions
 
@@ -82,27 +82,31 @@ Team (Moto 1)                       Owner: Pedidos
 ## Milestones
 
 ### Milestone 1: the owner sends an order to a delivery person
-- [ ] Manifest, migration, wiring; the propina example removed
-- [ ] Courier registered when the team screen opens; owner lists couriers
-- [ ] Owner creates an order (server computes total, validates, folio) and lists orders
-- [ ] Team lists only its point's open orders
-- [ ] e2e: owner creates an order for the example QR, the team screen shows it; another QR doesn't
-**Done when:** `make test` (another store and another point can't read it) and `make e2e` pass.
+
+- [x] Manifest, migration, wiring; the propina example removed
+- [x] Courier registered when the team screen opens; owner lists couriers
+- [x] Owner creates an order (server computes total, validates, folio) and lists orders
+- [x] Team lists only its point's open orders
+- [x] e2e: owner creates an order for the example QR, the team screen shows it; another QR doesn't
+      **Done when:** `make test` (another store and another point can't read it) and `make e2e` pass.
 
 ### Milestone 2: charge at the door and mark delivered
-- [ ] Team "Cobrar" proposes the stored total; refuses a paid or cancelled order
-- [ ] `payment.paid` and `payment.closed_outside` handlers, idempotent
-- [ ] "Salí", "Entregado", "No lo recibieron", point-scoped, with member id
-- [ ] Owner sees status, paid with SALE / cash
-- [ ] e2e: pay as team, then the owner sees it paid and delivered
-**Done when:** `make test` and `make e2e` pass.
+
+- [x] Team "Cobrar" proposes the stored total; refuses a paid or cancelled order
+- [x] `payment.paid` and `payment.closed_outside` handlers, idempotent
+- [x] "Salí", "Entregado", "No lo recibieron", point-scoped, with member id
+- [x] Owner sees status, paid with SALE / cash
+- [x] e2e: pay as team, then the owner sees it paid and delivered
+      **Done when:** `make test` and `make e2e` pass.
 
 ### Milestone 3: day summary, reassign, cancel and privacy
-- [ ] Repartidores tab with today's deliveries, SALE and cash per courier
-- [ ] Reassign and cancel
-- [ ] Purge at 30 days; `/privacidad`
-**Done when:** `make test` (purge, scope) and `make e2e` pass.
+
+- [x] Repartidores tab with today's deliveries, SALE and cash per courier
+- [x] Reassign and cancel
+- [x] Purge at 30 days; `/privacidad`
+      **Done when:** `make test` (purge, scope) and `make e2e` pass.
 
 ### Milestone 4: ready to publish
-- [ ] README with screenshots, icon, LICENSE, infra from Caja, CI green, `make conforme`, `make audit`
-**Done when:** CI green on GitHub and every check passes locally.
+
+- [x] README with screenshots, icon, LICENSE, infra from Caja, CI green, `make conforme`, `make audit`
+      **Done when:** CI green on GitHub and every check passes locally.
