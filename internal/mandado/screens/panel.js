@@ -2,7 +2,6 @@
 
 import { announce, badges, destination, el, heading, items, title } from "./common.js";
 import { CLOSE, drawMap, L, MEXICO, pin } from "./map.js";
-import { panelPass } from "./panel-pass.js";
 import { attempt, call, pesos, ready, toCents } from "./ui/sale.js";
 
 const find = (selector) => document.querySelector(selector);
@@ -145,7 +144,7 @@ function closeDetail() {
 
 async function showDetail(id) {
   const path = `panel/pedidos/${id}`;
-  const { order, store, distance_m, link } = await call("GET", path);
+  const { order, store, distance_m, link, qr } = await call("GET", path);
   open("orders");
   find("#orders-view").hidden = true;
   detail.hidden = false;
@@ -203,14 +202,7 @@ async function showDetail(id) {
           ),
           action("Ya lo pedí en Uber", "uber"),
         );
-        drawQR(canvas, `${path}/uber.png`).catch(() => {
-          canvas.replaceWith(
-            el("p", {
-              role: "alert",
-              textContent: "No se pudo cargar el QR. Usa el enlace.",
-            }),
-          );
-        });
+        drawQR(canvas, qr);
       }
     }
   }
@@ -229,19 +221,19 @@ async function showDetail(id) {
   L.marker(home, { icon: pin("home"), title: "Cliente" }).addTo(detailMap);
 }
 
-async function drawQR(canvas, path) {
-  canvas.hidden = true;
-  const response = await fetch(path, {
-    headers: { Authorization: `Bearer ${panelPass}` },
-    signal: AbortSignal.timeout(15000),
+/** Paints the QR the server sent as rows of 1 and 0, with a white margin so phones read it. */
+function drawQR(canvas, rows) {
+  const cell = 6;
+  const margin = 4 * cell;
+  canvas.width = canvas.height = rows.length * cell + 2 * margin;
+  const pen = canvas.getContext("2d");
+  pen.fillStyle = "#fff";
+  pen.fillRect(0, 0, canvas.width, canvas.height);
+  pen.fillStyle = "#000";
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++)
+      if (row[x] === "1") pen.fillRect(margin + x * cell, margin + y * cell, cell, cell);
   });
-  if (!response.ok) throw new Error("QR unavailable");
-  const bitmap = await createImageBitmap(await response.blob());
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
-  canvas.getContext("2d").drawImage(bitmap, 0, 0);
-  bitmap.close();
-  canvas.hidden = false;
 }
 
 function showOrders() {

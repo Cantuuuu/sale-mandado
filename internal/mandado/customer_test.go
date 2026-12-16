@@ -132,3 +132,27 @@ func TestOnlyOldUnpaidCustomerOrdersAreDeleted(t *testing.T) {
 		t.Fatalf("expired orders: %d, %v", count, err)
 	}
 }
+
+func TestARejectedProposalLeavesTheOrderHiddenAndARetryProposesItAgain(t *testing.T) {
+	m := newModule(t)
+	product := uuid.NewString()
+	m.do("PUT", "/panel/tienda", `{"lat":20.59,"lng":-100.39,"delivery_cents":4000,"radius_m":3000}`)
+	m.do("POST", "/panel/productos", fmt.Sprintf(`{"id":%q,"name":"Pan","unit_cents":500,"available":true}`, product))
+	customer := sale.Customer{InstallID: m.install, Point: sale.Point{ID: uuid.New()}}
+	m.core.OpenAsCustomer(&customer)
+	body := fmt.Sprintf(`{"id":%q,"accepted_privacy":true,"lat":20.59,"lng":-100.39,"address":"Calle 1","lines":[{"product_id":%q,"quantity":1}]}`, uuid.New(), product)
+	m.core.Reject("El cobro no se pudo preparar.")
+	if w := m.do("POST", "/pedir/pedido", body); w.Code != http.StatusConflict {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if orders := decode[struct{ Orders []mandado.Order }](t, m.do("GET", "/panel/pedidos", "")).Orders; len(orders) != 0 {
+		t.Errorf("unpaid order shows: %+v", orders)
+	}
+	m.core.Reject("")
+	if w := m.do("POST", "/pedir/pedido", body); w.Code != http.StatusCreated {
+		t.Fatalf("retry: %d %s", w.Code, w.Body)
+	}
+	if got := m.core.Proposals(); len(got) != 1 || got[0].AmountCents != 500+4000 || got[0].Screen != sale.CustomerScreen {
+		t.Errorf("%+v", got)
+	}
+}

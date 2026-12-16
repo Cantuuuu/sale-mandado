@@ -128,17 +128,28 @@ func priceCustomerOrder(ctx context.Context, tx pgx.Tx, install uuid.UUID, in cu
 	return order, total, err
 }
 
-func (s *Service) proposeCustomerOrder(ctx context.Context, customer sale.Customer, pass string, in customerOrder) (proposalID string, err error) {
+// proposeCustomerOrder saves the order, hidden until paid, and only then proposes it: a proposal SALE accepted always has
+// its order. Retrying the same order proposes it again.
+func (s *Service) proposeCustomerOrder(ctx context.Context, customer sale.Customer, pass string, in customerOrder) (string, error) {
 	if in.ID == uuid.Nil || customer.Point.ID == uuid.Nil {
 		return "", ErrInvalidOrder
 	}
+	total, err := s.saveCustomerOrder(ctx, customer, in)
+	if err != nil {
+		return "", err
+	}
+	return s.customerProposal(ctx, customer, pass, in.ID, total)
+}
+
+func (s *Service) saveCustomerOrder(ctx context.Context, customer sale.Customer, in customerOrder) (total int64, err error) {
 	install := customer.InstallID
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		// Serialize retries and share the folio sequence with orders entered by the owner.
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))`, install); err != nil {
 			return err
 		}
-		order, total, err := priceCustomerOrder(ctx, tx, install, in)
+		var order NewOrder
+		order, total, err = priceCustomerOrder(ctx, tx, install, in)
 		if err != nil {
 			return err
 		}
@@ -154,29 +165,28 @@ func (s *Service) proposeCustomerOrder(ctx context.Context, customer sale.Custom
 		if err != nil {
 			return fmt.Errorf("save customer order: %w", err)
 		}
-		if tag.RowsAffected() == 0 {
-			// A lost response can be retried only for the same destination and priced basket.
-			var pending bool
-			err = tx.QueryRow(ctx, `SELECT pending_payment FROM orders
-				WHERE id = $1 AND install_id = $2 AND qr_point_id = $3 AND origin = 'customer'
-				AND recipient = $4 AND address = $5 AND reference = $6 AND lines = $7
-				AND delivery_cents = $8 AND lat = $9 AND lng = $10 FOR UPDATE`,
-				in.ID, install, customer.Point.ID, order.Recipient, order.Address, order.Reference,
-				lines, order.DeliveryCents, in.Lat, in.Lng).Scan(&pending)
-			if errors.Is(err, pgx.ErrNoRows) {
-				return ErrInvalidOrder
-			}
-			if err != nil {
-				return err
-			}
-			if !pending {
-				return ErrAlreadyPaid
-			}
+		if tag.RowsAffected() == 1 {
+			return nil
 		}
-		proposalID, err = s.customerProposal(ctx, customer, pass, in.ID, total)
-		return err
+		// A lost response can be retried only for the same destination and priced basket.
+		var pending bool
+		err = tx.QueryRow(ctx, `SELECT pending_payment FROM orders
+			WHERE id = $1 AND install_id = $2 AND qr_point_id = $3 AND origin = 'customer'
+			AND recipient = $4 AND address = $5 AND reference = $6 AND lines = $7
+			AND delivery_cents = $8 AND lat = $9 AND lng = $10`,
+			in.ID, install, customer.Point.ID, order.Recipient, order.Address, order.Reference,
+			lines, order.DeliveryCents, in.Lat, in.Lng).Scan(&pending)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			return ErrInvalidOrder
+		case err != nil:
+			return err
+		case !pending:
+			return ErrAlreadyPaid
+		}
+		return nil
 	})
-	return proposalID, err
+	return total, err
 }
 
 func (s *Service) customerProposal(ctx context.Context, customer sale.Customer, pass string, id uuid.UUID, total int64) (string, error) {

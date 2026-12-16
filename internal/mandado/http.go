@@ -19,8 +19,7 @@ var files embed.FS
 var pages = template.Must(template.ParseFS(files, "screens/*.html"))
 
 var assets = map[string]bool{
-	"panel-pass.js": true,
-	"mandado.css":   true, "common.js": true, "map.js": true, "panel.js": true, "reparto.js": true, "pedir.js": true,
+	"mandado.css": true, "common.js": true, "map.js": true, "panel.js": true, "reparto.js": true, "pedir.js": true,
 	"vendor/leaflet.js": true, "vendor/leaflet.css": true,
 }
 
@@ -39,7 +38,6 @@ func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /panel", s.page("panel.html", s.origins.Merchant))
 	mux.HandleFunc("GET /panel/pedidos", s.sale.AsMerchant(s.log, s.storeOrders))
 	mux.HandleFunc("GET /panel/pedidos/{id}", s.sale.AsMerchant(s.log, s.detail))
-	mux.HandleFunc("GET /panel/pedidos/{id}/uber.png", s.sale.AsMerchant(s.log, s.detail))
 	mux.HandleFunc("POST /panel/pedidos/{id}/uber", s.sale.AsMerchant(s.log, s.dispatchUber))
 	mux.HandleFunc("POST /panel/pedidos/{id}/entregado", s.sale.AsMerchant(s.log, s.deliverUber))
 	mux.HandleFunc("POST /panel/pedidos", s.sale.AsMerchant(s.log, s.create))

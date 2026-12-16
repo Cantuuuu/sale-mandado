@@ -104,7 +104,7 @@ async function showMap() {
   const center = [store.lat, store.lng];
   map = await drawMap(
     mapBox,
-    async () => (await call("GET", "/pedir/mapa")).ticket,
+    async () => (await call("GET", "pedir/mapa")).ticket,
     { center, zoom: CLOSE },
     mapOff,
   );
@@ -117,7 +117,7 @@ async function showMap() {
 async function load() {
   const loading = find("#loading");
   try {
-    const data = await call("GET", "/pedir/tienda");
+    const data = await call("GET", "pedir/tienda");
     store = data.store;
     products = data.products ?? [];
     if (!store || products.length === 0 || !data.map_configured) {
@@ -164,7 +164,7 @@ form.onsubmit = (event) => {
 };
 find("#propose").onclick = () =>
   attempt(async () => {
-    await propose("/pedir/pedido", {
+    await propose("pedir/pedido", {
       id: orderID,
       accepted_privacy: consent.checked,
       lat: selected.lat,
