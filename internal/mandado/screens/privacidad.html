@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Aviso de privacidad de Mandado</title>
+    <link rel="stylesheet" href="ui/sale.css" />
+    <link rel="stylesheet" href="mandado.css" />
+  </head>
+  <body class="full">
+    <main class="privacy">
+      <h1>Aviso de privacidad de Mandado</h1>
+      <p>
+        Mandado es un módulo de SALE que usa un comercio para mandar pedidos a domicilio con sus repartidores. Lo publica
+        quien aparece en <a href="https://github.com/Cantuuuu/sale-mandado">github.com/Cantuuuu/sale-mandado</a>, que es
+        responsable de los datos que el módulo guarda.
+      </p>
+      <h2>Qué datos guarda</h2>
+      <ul>
+        <li>De cada pedido: el domicilio, las referencias para llegar, el nombre o apodo de quien recibe (si el comercio lo anota) y una nota.</li>
+        <li>Lo que lleva el pedido, sus precios y si se entregó y se pagó.</li>
+        <li>De cada repartidor: el nombre del QR de SALE que usa y un código que SALE da por persona, sin su nombre.</li>
+      </ul>
+      <p>Nunca guarda celulares, correos, cuentas de banco ni tarjetas.</p>
+      <h2>Para qué</h2>
+      <p>Solo para que el comercio entregue y cobre el pedido. No se usan para publicidad ni se mandan a nadie más.</p>
+      <h2>Quién los ve</h2>
+      <p>El dueño del comercio y el repartidor al que le toca el pedido. Ningún otro comercio.</p>
+      <h2>Cuánto tiempo</h2>
+      <p>
+        El domicilio, las referencias, el nombre y la nota se borran solos {{.ForgetAfterDays}} días después de entregar o
+        cancelar el pedido. Mientras el pedido siga abierto se quedan, porque el repartidor los necesita para llevarlo.
+      </p>
+      <h2>Tus derechos</h2>
+      <p>
+        Puedes pedir ver, corregir o borrar tus datos, u oponerte a que se usen: pídeselo al comercio que te atendió o
+        escribe en la página del módulo de arriba. Te contestamos en un máximo de 20 días hábiles.
+      </p>
+      <p class="muted">Última actualización: 15 de diciembre de 2026.</p>
+    </main>
+  </body>
+</html>

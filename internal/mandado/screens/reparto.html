@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tus entregas</title>
+    <link rel="stylesheet" href="ui/sale.css" />
+    <link rel="stylesheet" href="mandado.css" />
+    <script type="module" src="reparto.js"></script>
+  </head>
+  <body class="team" data-sale-origin="{{.SaleOrigin}}">
+    <header class="head">
+      <h1>Tus entregas</h1>
+      <button id="refresh" type="button">Actualizar</button>
+    </header>
+    <p id="problem" class="problem" role="alert" hidden></p>
+    <p id="loading" class="muted">Cargando tus entregas…</p>
+    <p id="status" class="visually-hidden" role="status"></p>
+
+    <section id="empty" class="card empty stack" hidden>
+      <h2>No tienes entregas</h2>
+      <p class="muted">
+        Cuando el dueño te mande un pedido aparece aquí. Este QR ya quedó como repartidor: el dueño lo ve en su panel.
+      </p>
+    </section>
+
+    <h2 id="open-title" class="section-title" hidden>Por entregar o cobrar</h2>
+    <ul id="open" class="orders" aria-labelledby="open-title" hidden></ul>
+
+    <h2 id="done-title" class="section-title" hidden>Listas hoy</h2>
+    <ul id="done" class="orders" aria-labelledby="done-title" hidden></ul>
+
+    <p class="muted note">
+      Con «Cobrar», SALE te deja enseñar el QR de CoDi, mandarlo a su celular o compartirle un enlace. Si te pagan en
+      efectivo, ahí mismo toca «Cobrar fuera de SALE».
+    </p>
+  </body>
+</html>

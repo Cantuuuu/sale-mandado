@@ -1,18 +1,28 @@
 {
   "$schema": "./kit/contract/schemas/manifest.schema.json",
   "contract": "1",
-  "id": "propina",
-  "name": "Propina",
-  "description": "Tus clientes eligen cuánta propina dejar antes de pagar su cuenta.",
+  "id": "mandado",
+  "name": "Mandado",
+  "description": "Manda pedidos a domicilio con tus repartidores, ve que se entregaron y cóbralos en la puerta con CoDi.",
   "icon": "/icon.png",
-  "website": "https://github.com/sale-mx/sale-modulo",
-  "keywords": ["propina", "propinas", "meseros", "servicio", "cuenta"],
-  "business_types": ["restaurants", "beauty", "services"],
-  "screens": { "customer": "/", "team": "/team", "merchant": "/settings" },
+  "website": "https://github.com/Cantuuuu/sale-mandado",
+  "keywords": [
+    "domicilio",
+    "pedidos",
+    "reparto",
+    "repartidor",
+    "entregas",
+    "envíos",
+    "mandados",
+    "a domicilio"
+  ],
+  "business_types": ["retail", "restaurants", "services"],
+  "screens": { "team": "/reparto", "merchant": "/panel" },
   "events": { "path": "/events" },
   "stores": [
-    "Los porcentajes que ofrece cada comercio",
-    "Cuenta y propina de cada pago, sin datos de quien pagó"
+    "Cada pedido: lo que lleva, su total, a qué repartidor va y si se entregó y se pagó, mientras el comercio use Mandado",
+    "Domicilio, referencias, nombre o apodo y nota de cada pedido, que se borran 30 días después de cerrarlo",
+    "Cada repartidor: el nombre de su QR y quién marcó cada paso, sin su nombre, mientras el comercio use Mandado"
   ],
   "external_services": []
 }

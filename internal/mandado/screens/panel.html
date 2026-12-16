@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mandado</title>
+    <link rel="stylesheet" href="ui/sale.css" />
+    <link rel="stylesheet" href="mandado.css" />
+    <script type="module" src="panel.js"></script>
+  </head>
+  <body class="merchant full" data-sale-origin="{{.SaleOrigin}}">
+    <nav class="tabs" aria-label="Secciones">
+      <button id="tab-orders" type="button" aria-current="page">Pedidos</button>
+      <button id="tab-new" type="button">Nuevo pedido</button>
+      <button id="tab-couriers" type="button">Repartidores</button>
+    </nav>
+    <p id="problem" class="problem" role="alert" hidden></p>
+    <p id="loading" class="muted">Cargando…</p>
+    <p id="status" class="visually-hidden" role="status"></p>
+
+    <section id="orders-view" class="stack" aria-label="Pedidos" hidden>
+      <div class="head">
+        <h1>Pedidos</h1>
+        <button id="refresh" type="button">Actualizar</button>
+      </div>
+      <p id="orders-empty" class="card empty muted" hidden>Todavía no hay pedidos hoy. Anota uno en «Nuevo pedido».</p>
+      <h2 id="open-title" class="section-title" hidden>Por entregar o cobrar</h2>
+      <ul id="open" class="orders" aria-labelledby="open-title" hidden></ul>
+      <h2 id="done-title" class="section-title" hidden>Listos hoy</h2>
+      <ul id="done" class="orders" aria-labelledby="done-title" hidden></ul>
+    </section>
+
+    <section id="new-view" class="stack new-order" aria-label="Nuevo pedido" hidden>
+      <h1>Nuevo pedido</h1>
+      <div id="no-couriers" class="card stack" hidden>
+        <h2>Primero, tus repartidores</h2>
+        <p class="muted">
+          En SALE Negocio crea un QR para cada repartidor («Moto 1», «Juan») y enciende Mandado para tu equipo en ese
+          QR. Cuando tu repartidor abra Mandado una vez en SALE Cobros, aparece aquí.
+        </p>
+      </div>
+      <form id="order-form" class="card" novalidate>
+        <label>Para <span class="muted">(nombre o apodo, opcional)</span>
+          <input id="recipient" name="recipient" maxlength="40" autocomplete="off" />
+        </label>
+        <label>Domicilio
+          <textarea id="address" name="address" maxlength="200" required></textarea>
+        </label>
+        <label>Referencias <span class="muted">(opcional)</span>
+          <input id="reference" name="reference" maxlength="200" autocomplete="off" placeholder="Casa azul, junto a la tienda" />
+        </label>
+        <fieldset class="stack">
+          <legend>Productos</legend>
+          <ul id="lines" class="stack"></ul>
+          <button id="add-line" type="button">Agregar producto</button>
+        </fieldset>
+        <datalist id="products"></datalist>
+        <label>Envío
+          <input id="delivery" name="delivery" type="number" inputmode="decimal" min="0" step="0.01" value="0" />
+        </label>
+        <label>Nota para el repartidor <span class="muted">(opcional)</span>
+          <input id="note" name="note" maxlength="200" autocomplete="off" placeholder="Pagará con CoDi" />
+        </label>
+        <label>Repartidor
+          <select id="courier" name="courier" required></select>
+        </label>
+        <p class="sum"><span>Total</span><span id="total">$0.00</span></p>
+        <p id="test-note" class="muted note" hidden></p>
+        <p id="form-problem" class="problem" role="alert" hidden></p>
+        <button class="primary" type="submit">Mandar pedido</button>
+        <p id="sent" class="ok" role="status"></p>
+        <details class="note">
+          <summary>Qué pasa con estos datos</summary>
+          <p class="muted">
+            El domicilio, las referencias, el nombre y la nota solo los ven tú y el repartidor del pedido, y se borran solos
+            {{.ForgetAfterDays}} días después de entregarlo o cancelarlo. Nunca anotes el celular de tu cliente aquí.
+            El aviso de privacidad completo está en la página de Mandado: github.com/Cantuuuu/sale-mandado.
+          </p>
+        </details>
+      </form>
+    </section>
+
+    <section id="couriers-view" class="stack" aria-label="Repartidores" hidden>
+      <h1>Repartidores</h1>
+      <p class="muted">Lo de hoy de cada uno. «Pagado» lo comprobó SALE; «Efectivo» lo cerraron fuera de SALE.</p>
+      <ul id="couriers" class="orders"></ul>
+      <p id="couriers-empty" class="card muted" hidden>
+        Todavía no tienes repartidores. En SALE Negocio crea un QR para cada uno y enciende Mandado para tu equipo en
+        ese QR. Cuando tu repartidor abra Mandado una vez en SALE Cobros, aparece aquí.
+      </p>
+    </section>
+  </body>
+</html>

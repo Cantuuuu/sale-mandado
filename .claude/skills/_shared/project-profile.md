@@ -2,7 +2,7 @@
 
 Lo propio de este repositorio que las skills `dev-*` necesitan saber. `dev-sync-skills` lo mantiene al día. Si algo aquí no coincide con el repositorio, gana el repositorio: corrige esta hoja.
 
-Last synced: 2026-12-13 (plantilla inicial)
+Last synced: 2026-12-15 (Mandado)
 
 ## 1. Estructura
 
@@ -73,6 +73,7 @@ Revisa las filas que toque tu cambio mientras escribes el código, y agrega aqu�
 | Falla | Lo correcto |
 |---|---|
 | Leer o cambiar una fila solo por su `id` | Siempre `WHERE install_id = …` también |
+| Que un repartidor vea o toque el pedido de otro | En `/reparto`, siempre `AND point_id = ` el QR del pase; si no es suyo, 404 |
 | Creerle al `install_id` de la dirección para algo privado | `AsMerchant`: SALE dice de quién es el pase |
 | Revisar el pase una vez y guardar la respuesta | Se revisa en cada solicitud: la sesión se puede cerrar |
 
@@ -85,6 +86,8 @@ Revisa las filas que toque tu cambio mientras escribes el código, y agrega aqu�
 | Responder error a un evento desconocido | 2xx a lo que no conozcas |
 | Guardar algo por `payer_ref` y no borrarlo | `payer.forgotten` borra todo lo de esa persona en esa instalación |
 | Asumir que siempre hay `payer_ref` | Vacío es normal: no reconozcas a nadie |
+| Ignorar el segundo pago de un mismo pedido | Se cuenta en `extra_payments` y el dueño lo ve para devolverlo |
+| Que `payment.closed_outside` tape un pago que SALE comprobó | Solo cuenta si el pedido no está pagado |
 
 ### 4. Pantallas
 
@@ -97,6 +100,9 @@ Revisa las filas que toque tu cambio mientras escribes el código, y agrega aqu�
 | Error sin salida | Di qué pasó y deja intentarlo otra vez |
 | Probarla solo en celular | El marco mide de 320 a 1440 px, y es bajo si giran el teléfono: `expectFits` en `e2e/`, y mírala |
 | Mandar `sale:ready` sin nada que ofrecer | Sin él, SALE deja escribir el monto |
+| No mandar `sale:ready` si la primera carga falla | Mándalo igual, con el error y «Actualizar» a la vista |
+| `confirm()` o una ventana nueva | El marco no los permite: un segundo toque que se reinicia solo |
+| Un pedido que se repite porque se perdió la respuesta | El navegador manda el `id`; el servidor guarda el primero |
 
 ### 5. Datos y secretos
 

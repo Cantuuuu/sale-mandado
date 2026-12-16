@@ -15,8 +15,8 @@ Quien pide el cambio puede no saber programar. Háblale en su idioma, corto y si
 
 Las decisiones que cambian qué hace el módulo o cómo se ve son de quien lo pidió: explícale las opciones en corto, con tu recomendación, y pregúntale. Lo que aprendas del proyecto y haya que recordar siempre va en este archivo o, con `dev-sync-skills`, en `.claude/skills/_shared/project-profile.md`.
 
-Si el módulo todavía es Propina, es el ejemplo: sustitúyelo por el que te pidan. Cambia `internal/propina`, su migración (`00002`), sus pruebas en `e2e/` (también `capturas.spec.ts`) e `icon.png`, en `sale.module.json` `id`, `name`, `description`, `website`, `keywords` y `business_types`, y en `README.modulo.md` el nombre, la descripción, los pies de las capturas y lo que guarda (`stores`). La migración `00001` se queda; la tuya puede ser la `00002`, porque cada `id` tiene su propia base local. Quién hizo el módulo no va en la ficha: lo registra SALE.
-Cuando funcione, `README.modulo.md` pasa a ser el `README.md`, con tus capturas de `make capturas`, y borra `.github/readme/`: esas imágenes son de SALE.
+Este módulo es **Mandado**: sustituyó a Propina, el ejemplo de la plantilla. La migración `00001` es del kit y se queda. El plan de trabajo vive en `scratch/specs/` (no se sube); los planes terminados y los tropiezos con la plantilla están en `docs/`. Quién hizo el módulo no va en la ficha: lo registra SALE.
+El dueño anota pedidos en SALE Negocio (`/panel`); cada repartidor es un QR de SALE con Mandado encendido para el equipo (`/reparto`), y solo ve los pedidos de su QR. Los dos marcos no permiten diálogos: confirmar algo es un segundo toque.
 
 **Publicar y registrar lo hace la persona**, siguiendo "Para publicarlo" de la [plantilla](https://github.com/sale-mx/sale-modulo#para-publicarlo). La llave la escribe ella en su terminal con `make registro`, y el secreto que le contesta lo pone ella en su servidor: nunca se los pidas en el chat ni los guardes en el repositorio. Tú preparas la ficha y le dices qué revisará SALE.
 Los comandos que le des para su terminal, cortos: lo largo, en variables (`MODULO=…`) o en un archivo con los pasos, porque una línea larga se parte al pegarla. En Windows todo va en Git Bash.
@@ -51,6 +51,6 @@ Los comandos que le des para su terminal, cortos: lo largo, en variables (`MODUL
 | `kit/sale/`         | `Client` (`ProposeFrom`, `AsCustomer`, `AsTeam`, `AsMerchant`), `Receiver` (eventos), `Render` (pantallas), `OpenDB`, `Migrate`, `Handler` y `Serve` |
 | `kit/sale-dev.env`  | La versión de SALE compilado con la que corren `make dev` y las pruebas                                                                              |
 | `kit/saletest/`     | Base aparte, eventos firmados y un SALE falso para las pruebas                                                                                       |
-| `internal/propina/` | El ejemplo: lógica, una pantalla por cada una de la ficha, con sus rutas, y pruebas                                                                  |
+| `internal/mandado/` | Pedidos, repartidores, entregas y cobro; pantallas `team` (`/reparto`) y `merchant` (`/panel`), aviso de privacidad y pruebas                        |
 | `cmd/server/`       | Variables, rutas y arranque                                                                                                                          |
 | `kit/e2e/sale.ts`   | Abrir cada pantalla, pagar y entrar como comercio en las pruebas de navegador; se importan desde `e2e/sale.ts`                                       |

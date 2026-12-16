@@ -10,9 +10,10 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"modulo"
-	"modulo/internal/propina"
+	"modulo/internal/mandado"
 	"modulo/kit/sale"
 	"modulo/migrations"
 )
@@ -58,11 +59,14 @@ func run(log *slog.Logger, args []string) error {
 	if err != nil {
 		return err
 	}
-	tips := propina.New(db, client, origins, log)
-	events, err := sale.Receiver(db, log, manifest.ID, secret, sale.Handlers{sale.PaymentPaid: propina.MarkPaid})
+	orders := mandado.New(db, client, origins, log)
+	events, err := sale.Receiver(db, log, manifest.ID, secret, sale.Handlers{
+		sale.PaymentPaid: mandado.MarkPaid, mandado.PaymentClosedOutside: mandado.MarkClosedOutside,
+	})
 	if err != nil {
 		return err
 	}
+	go forgetEveryHour(ctx, log, orders)
 	addr := os.Getenv("MODULE_ADDR")
 	log.Info("módulo listo", "module", manifest.ID, "addr", addr)
 	return sale.Serve(ctx, addr, sale.Handler(db, log, func(mux *http.ServeMux) {
@@ -70,6 +74,20 @@ func run(log *slog.Logger, args []string) error {
 		mux.HandleFunc("GET /icon.png", sale.Icon(modulo.Icon))
 		mux.Handle("GET /ui/{file}", sale.UI())
 		mux.Handle("POST /events", events)
-		tips.Routes(mux)
+		orders.Routes(mux)
 	}))
+}
+
+// forgetEveryHour blanks old addresses even for stores whose owner no longer opens the panel.
+func forgetEveryHour(ctx context.Context, log *slog.Logger, orders *mandado.Service) {
+	for {
+		if err := orders.Forget(ctx); err != nil && ctx.Err() == nil {
+			log.Error("forget old addresses", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Hour):
+		}
+	}
 }
