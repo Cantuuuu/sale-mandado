@@ -8,12 +8,19 @@ export default defineConfig({
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
   use: { ...devices["Pixel 7"], baseURL: "http://localhost:8781", trace: "retain-on-failure" },
-  webServer: {
-    command: "make run",
-    cwd: "..",
-    url: "http://localhost:8782/sale.module.json",
-    timeout: 120_000,
-    reuseExistingServer: true,
-    gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
-  },
+  webServer: [
+    {
+      command: "node mapbox-falso.mjs",
+      url: "http://127.0.0.1:8783/health",
+      reuseExistingServer: true,
+    },
+    {
+      command: "make run",
+      cwd: "..",
+      url: "http://localhost:8782/sale.module.json",
+      timeout: 120_000,
+      reuseExistingServer: true,
+      gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
+    },
+  ],
 });

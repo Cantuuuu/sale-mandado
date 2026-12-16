@@ -219,14 +219,17 @@ type Suggestion struct {
 	UnitCents int64  `json:"unit_cents"`
 }
 
-// Suggestions and the last delivery fee prefill the owner's form.
+// Suggestions prefill the owner's form: the catalog first, then what the store sent lately. The fee is the store's, or the last one.
 func (s *Service) Suggestions(ctx context.Context, install uuid.UUID) (products []Suggestion, deliveryCents int64, err error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT name, unit_cents FROM (
-			SELECT DISTINCT ON (lower(l->>'name')) l->>'name' AS name, (l->>'unit_cents')::bigint AS unit_cents
-			FROM orders o, jsonb_array_elements(o.lines) l
-			WHERE o.install_id = $1 AND o.created_at > now() - make_interval(days => $2)
-			ORDER BY lower(l->>'name'), o.created_at DESC) latest
+			SELECT DISTINCT ON (lower(name)) name, unit_cents FROM (
+				SELECT name, unit_cents, 0 AS rank, now() AS at FROM products WHERE install_id = $1
+				UNION ALL
+				SELECT l->>'name', (l->>'unit_cents')::bigint, 1, o.created_at
+				FROM orders o, jsonb_array_elements(o.lines) l
+				WHERE o.install_id = $1 AND o.created_at > now() - make_interval(days => $2)) every
+			ORDER BY lower(name), rank, at DESC) latest
 		ORDER BY lower(name) LIMIT 500`, install, suggestFromDays)
 	if err != nil {
 		return nil, 0, fmt.Errorf("read products: %w", err)
@@ -235,9 +238,11 @@ func (s *Service) Suggestions(ctx context.Context, install uuid.UUID) (products 
 	if err != nil {
 		return nil, 0, fmt.Errorf("read products: %w", err)
 	}
-	err = s.db.QueryRow(ctx, `SELECT delivery_cents FROM orders WHERE install_id = $1 ORDER BY created_at DESC LIMIT 1`, install).Scan(&deliveryCents)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return nil, 0, fmt.Errorf("read last delivery fee: %w", err)
+	err = s.db.QueryRow(ctx, `SELECT coalesce(
+			(SELECT delivery_cents FROM stores WHERE install_id = $1),
+			(SELECT delivery_cents FROM orders WHERE install_id = $1 ORDER BY created_at DESC LIMIT 1), 0)`, install).Scan(&deliveryCents)
+	if err != nil {
+		return nil, 0, fmt.Errorf("read delivery fee: %w", err)
 	}
 	return products, deliveryCents, nil
 }

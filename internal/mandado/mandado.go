@@ -42,10 +42,11 @@ type Service struct {
 	sale    *sale.Client
 	origins sale.Origins
 	log     *slog.Logger
+	maps    mapProxy
 }
 
-func New(db *pgxpool.Pool, client *sale.Client, origins sale.Origins, log *slog.Logger) *Service {
-	return &Service{db: db, sale: client, origins: origins, log: log}
+func New(db *pgxpool.Pool, client *sale.Client, origins sale.Origins, log *slog.Logger, maps Maps) *Service {
+	return &Service{db: db, sale: client, origins: origins, log: log, maps: newMapProxy(maps)}
 }
 
 // sameDay compares a timestamptz column with today, store time.

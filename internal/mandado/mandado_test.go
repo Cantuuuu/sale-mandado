@@ -1,6 +1,7 @@
 package mandado_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -27,14 +28,21 @@ type module struct {
 	moto1    sale.Team
 	moto2    sale.Team
 	merchant sale.Merchant
+	// logs is what the module wrote, to prove secrets never reach them.
+	logs *bytes.Buffer
+	// tiles counts what the module asked the stand-in for Mapbox.
+	tiles *tileServer
 }
 
 func newModule(t *testing.T) *module {
 	t.Helper()
 	db, core := saletest.DB(t, migrations.FS), saletest.NewCore(t)
 	origins := sale.Origins{Customer: "https://sale.example", Team: "https://cobros.example", Merchant: "https://negocio.example"}
-	log := slog.New(slog.DiscardHandler)
-	orders := mandado.New(db, core.Client(t, "mandado"), origins, log)
+	logs := &bytes.Buffer{}
+	log := slog.New(slog.NewTextHandler(logs, nil))
+	tiles := newTileServer(t)
+	orders := mandado.New(db, core.Client(t, "mandado"), origins, log,
+		mandado.Maps{URL: tiles.URL, Token: mapboxToken, Secret: saletest.Secret})
 	routes := http.NewServeMux()
 	orders.Routes(routes)
 	events, err := sale.Receiver(db, log, "mandado", saletest.Secret, sale.Handlers{
@@ -49,6 +57,7 @@ func newModule(t *testing.T) *module {
 		moto1:    sale.Team{InstallID: install, Point: sale.Point{ID: uuid.New(), Name: "Moto 1"}, Member: sale.Member{ID: "m-1"}},
 		moto2:    sale.Team{InstallID: install, Point: sale.Point{ID: uuid.New(), Name: "Moto 2"}, Member: sale.Member{ID: "m-2"}},
 		merchant: sale.Merchant{InstallID: install},
+		logs:     logs, tiles: tiles,
 	}
 	m.openAs(m.moto2)
 	m.openAs(m.moto1)

@@ -10,14 +10,16 @@ const uniqueAddress = () => `Calle ${Date.now() % 100000}-${++run}`;
 async function sendOrder(page: Page, address: string, courier = "Moto 1") {
   const panel = await openMerchantScreen(page, MODULE);
   await panel.getByRole("button", { name: "Nuevo pedido" }).click();
-  await panel.getByLabel(/^Para/).fill("Doña Lupe");
-  await panel.getByLabel("Domicilio").fill(address);
-  await panel.getByLabel("Referencias").fill("Casa azul");
-  await panel.getByLabel("Nombre", { exact: true }).fill("Coca 600");
-  await panel.getByLabel("Cant.").fill("2");
-  await panel.getByLabel("Precio").fill("22");
-  await panel.getByLabel("Envío").fill("30");
-  await panel
+  // The store tab has its own price and fee fields.
+  const form = panel.locator("#order-form");
+  await form.getByLabel(/^Para/).fill("Doña Lupe");
+  await form.getByLabel("Domicilio").fill(address);
+  await form.getByLabel("Referencias").fill("Casa azul");
+  await form.getByLabel("Nombre", { exact: true }).fill("Coca 600");
+  await form.getByLabel("Cant.").fill("2");
+  await form.getByLabel("Precio").fill("22");
+  await form.getByLabel("Envío").fill("30");
+  await form
     .getByRole("combobox", { name: "Repartidor", exact: true })
     .selectOption({ label: courier });
   await expect(panel.locator("#total")).toHaveText("$74.00");

@@ -1,9 +1,13 @@
 // What the owner's panel and the delivery screen share: building elements and naming each state.
 import { pesos } from "./ui/sale.js";
 
-/** Builds an element with text through textContent, never innerHTML. */
+/** Builds an element with text through textContent, never innerHTML. aria-* props become attributes. */
 export function el(tag, props = {}, ...children) {
-  const node = Object.assign(document.createElement(tag), props);
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key.startsWith("aria-")) node.setAttribute(key, value);
+    else node[key] = value;
+  }
   node.append(...children.filter((child) => child !== null && child !== undefined && child !== ""));
   return node;
 }

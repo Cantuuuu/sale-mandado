@@ -1,10 +1,11 @@
 // The owner's panel, in SALE Negocio: write down orders, send them with a delivery person and follow them.
 
 import { announce, badges, destination, el, heading, items, title } from "./common.js";
+import { CLOSE, drawMap, L, MEXICO, pin } from "./map.js";
 import { attempt, call, pesos, ready, toCents } from "./ui/sale.js";
 
 const find = (selector) => document.querySelector(selector);
-const views = ["orders", "new", "couriers"];
+const views = ["orders", "new", "couriers", "store"];
 let state = { orders: [], couriers: [], products: [], delivery_cents: 0, test_amount_cents: 0 };
 const STALE = "Sin conexión: puede que tus pedidos no estén al día.";
 let told = false;
@@ -315,6 +316,182 @@ function showCouriers() {
   );
 }
 
+// ---------- The store: where it is, its fee, its zone and its catalog ----------
+
+let storeMap = null;
+let storePin = null;
+let storeLoaded = false;
+
+function markStore(where) {
+  // After panning around the world Leaflet gives longitudes past 180.
+  const point = L.latLng(where).wrap();
+  if (storePin) storePin.setLatLng(point);
+  else storePin = L.marker(point, { icon: pin("store"), keyboard: false }).addTo(storeMap);
+}
+
+async function openStoreMap(store) {
+  if (storeMap) {
+    storeMap.invalidateSize();
+    return;
+  }
+  const view = store ? { center: [store.lat, store.lng], zoom: CLOSE } : MEXICO;
+  storeMap = await drawMap(
+    find("#store-map"),
+    async () => (await call("GET", "panel/mapa")).ticket,
+    view,
+    "El mapa todavía no está listo: falta la key de Mapbox en el servidor de Mandado.",
+  );
+  find("#store-center").hidden = !storeMap;
+  if (!storeMap) return;
+  if (store) markStore([store.lat, store.lng]);
+  storeMap.on("click", (event) => markStore(event.latlng));
+}
+
+function productRow(product) {
+  const price = el("input", {
+    type: "number",
+    inputMode: "decimal",
+    min: 0,
+    step: 0.01,
+    value: product.unit_cents / 100,
+    "aria-label": `Precio de ${product.name}`,
+  });
+  const available = el("input", {
+    type: "checkbox",
+    checked: product.available,
+    "aria-label": `${product.name}: disponible`,
+  });
+  // Saved without attempt, which blocks the screen and takes the focus away from the next field. Only this row changes.
+  const save = async () => {
+    if (price.value === "") price.value = product.unit_cents / 100;
+    const changed = {
+      name: product.name,
+      unit_cents: toCents(price.value),
+      available: available.checked,
+    };
+    find("#problem").hidden = true;
+    try {
+      await call("PUT", `panel/productos/${product.id}`, changed);
+      Object.assign(product, changed);
+      find("#status").textContent = `${product.name}: guardado`;
+    } catch (error) {
+      find("#problem").textContent = error.message;
+      find("#problem").hidden = false;
+    }
+    price.value = product.unit_cents / 100;
+    available.checked = product.available;
+  };
+  price.addEventListener("change", save);
+  available.addEventListener("change", save);
+  const remove = el("button", {
+    type: "button",
+    textContent: "Quitar",
+    "aria-label": `Quitar ${product.name}`,
+  });
+  remove.addEventListener("click", () => {
+    // No dialogs in the frame: the first tap asks.
+    if (remove.dataset.sure !== "1") {
+      remove.dataset.sure = "1";
+      remove.textContent = "¿Quitar?";
+      remove.setAttribute("aria-label", `¿Quitar ${product.name}? Toca otra vez`);
+      remove.classList.add("danger");
+      setTimeout(() => {
+        delete remove.dataset.sure;
+        remove.textContent = "Quitar";
+        remove.setAttribute("aria-label", `Quitar ${product.name}`);
+        remove.classList.remove("danger");
+      }, 5000);
+      return;
+    }
+    attempt(async () => {
+      await call("DELETE", `panel/productos/${product.id}`);
+      await loadStore();
+      find("#status").textContent = `${product.name}: quitado`;
+      find("#product-name").focus();
+    });
+  });
+  return el(
+    "li",
+    { className: "product" },
+    el("span", { className: "name", textContent: product.name }),
+    price,
+    el("label", { className: "check" }, available, "Disponible"),
+    remove,
+  );
+}
+
+async function loadStore() {
+  const { store, products } = await call("GET", "panel/tienda");
+  find("#store-empty").hidden = Boolean(store) && products.length > 0;
+  find("#catalog").replaceChildren(...products.map(productRow));
+  if (!storeLoaded && store) {
+    find("#store-fee").value = store.delivery_cents / 100;
+    find("#store-radius").value = store.radius_m / 1000;
+  }
+  storeLoaded = true;
+  await openStoreMap(store);
+}
+
+find("#store-center").addEventListener("click", () => markStore(storeMap.getCenter()));
+
+find("#store-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  find("#store-saved").textContent = "";
+  const problem = find("#store-problem");
+  problem.hidden = Boolean(storePin);
+  if (!storePin) {
+    problem.textContent = storeMap
+      ? "Toca en el mapa dónde está tu negocio."
+      : "Sin el mapa no se puede marcar tu negocio todavía.";
+    return;
+  }
+  const point = storePin.getLatLng();
+  attempt(async () => {
+    await call("PUT", "panel/tienda", {
+      lat: point.lat,
+      lng: point.lng,
+      delivery_cents: toCents(find("#store-fee").value || "0"),
+      radius_m: Math.round(Number(find("#store-radius").value || "0") * 1000),
+    });
+    find("#store-saved").textContent = "Guardado.";
+    await loadStore();
+  });
+});
+
+// Each new product carries its own id: sent again after a lost answer, it is saved once.
+let productId = crypto.randomUUID();
+find("#product-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const name = find("#product-name");
+  const price = find("#product-price");
+  const problem = find("#product-problem");
+  const gap =
+    name.value.trim() === ""
+      ? ["Escribe el nombre del producto.", name]
+      : price.value === ""
+        ? ["Escribe el precio del producto.", price]
+        : null;
+  problem.hidden = !gap;
+  if (gap) {
+    problem.textContent = gap[0];
+    gap[1].focus();
+    return;
+  }
+  attempt(async () => {
+    const product = await call("POST", "panel/productos", {
+      id: productId,
+      name: name.value,
+      unit_cents: toCents(price.value),
+      available: true,
+    });
+    productId = crypto.randomUUID();
+    find("#product-form").reset();
+    await loadStore();
+    find("#status").textContent = `${product.name}: agregado`;
+    name.focus();
+  });
+});
+
 // ---------- Loading ----------
 
 async function load() {
@@ -334,6 +511,10 @@ find("#tab-new").addEventListener("click", () => open("new"));
 find("#tab-couriers").addEventListener("click", () => {
   open("couriers");
   attempt(load);
+});
+find("#tab-store").addEventListener("click", () => {
+  open("store");
+  attempt(loadStore);
 });
 find("#refresh").addEventListener("click", () => attempt(load));
 // Even when the first load fails, SALE must hear the screen works: the error and Actualizar stay on it.

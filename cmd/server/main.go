@@ -59,7 +59,11 @@ func run(log *slog.Logger, args []string) error {
 	if err != nil {
 		return err
 	}
-	orders := mandado.New(db, client, origins, log)
+	mapboxURL := os.Getenv("MAPBOX_URL")
+	if mapboxURL == "" {
+		mapboxURL = "https://api.mapbox.com"
+	}
+	orders := mandado.New(db, client, origins, log, mandado.Maps{URL: mapboxURL, Token: os.Getenv("MAPBOX_TOKEN"), Secret: secret})
 	events, err := sale.Receiver(db, log, manifest.ID, secret, sale.Handlers{
 		sale.PaymentPaid: mandado.MarkPaid, mandado.PaymentClosedOutside: mandado.MarkClosedOutside,
 	})
