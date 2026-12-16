@@ -19,12 +19,16 @@ var files embed.FS
 var pages = template.Must(template.ParseFS(files, "screens/*.html"))
 
 var assets = map[string]bool{
-	"mandado.css": true, "common.js": true, "map.js": true, "panel.js": true, "reparto.js": true,
+	"mandado.css": true, "common.js": true, "map.js": true, "panel.js": true, "reparto.js": true, "pedir.js": true,
 	"vendor/leaflet.js": true, "vendor/leaflet.css": true,
 }
 
 // Routes gives each screen of the manifest its own routes: who sees what, in kit/contract/screens.md.
 func (s *Service) Routes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /pedir", s.page("pedir.html", s.origins.Customer))
+	mux.HandleFunc("GET /pedir/tienda", s.sale.AsCustomer(s.log, s.customerStore))
+	mux.HandleFunc("GET /pedir/mapa", s.sale.AsCustomer(s.log, s.customerTicket))
+	mux.HandleFunc("POST /pedir/pedido", s.sale.AsCustomer(s.log, s.orderFromCustomer))
 	// team: the delivery person, in SALE Cobros, on their own QR. Only that QR's orders.
 	mux.HandleFunc("GET /reparto", s.page("reparto.html", s.origins.Team))
 	mux.HandleFunc("GET /reparto/entregas", s.sale.AsTeam(s.log, s.courierOrders))

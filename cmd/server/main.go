@@ -88,6 +88,9 @@ func forgetEveryHour(ctx context.Context, log *slog.Logger, orders *mandado.Serv
 		if err := orders.Forget(ctx); err != nil && ctx.Err() == nil {
 			log.Error("forget old addresses", "error", err)
 		}
+		if err := orders.DeleteUnpaid(ctx); err != nil && ctx.Err() == nil {
+			log.Error("delete unpaid orders", "error", err)
+		}
 		select {
 		case <-ctx.Done():
 			return

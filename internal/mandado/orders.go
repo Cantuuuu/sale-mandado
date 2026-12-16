@@ -156,7 +156,7 @@ var closedToday = sameDay(`coalesce(o.delivered_at, o.cancelled_at)`)
 const owesBack = `(o.forgotten_at IS NULL AND (o.extra_payments > 0 OR (o.cancelled_at IS NOT NULL AND o.paid_at IS NOT NULL)))`
 
 var orderColumns = `
-	o.id, o.folio, o.point_id, coalesce(c.name, ''), o.recipient, o.address, o.reference, o.note, o.lines,
+	o.id, o.folio, coalesce(o.point_id, '00000000-0000-0000-0000-000000000000'), coalesce(c.name, ''), o.recipient, o.address, o.reference, o.note, o.lines,
 	o.delivery_cents, o.total_cents, o.created_at, o.out_at, o.delivered_at,
 	CASE WHEN o.cancelled_at IS NOT NULL THEN 'cancelled' WHEN o.delivered_at IS NOT NULL THEN 'delivered'
 		WHEN o.returned_at IS NOT NULL THEN 'returned' WHEN o.out_at IS NOT NULL THEN 'out' ELSE 'pending' END,
@@ -191,7 +191,7 @@ func (s *Service) query(ctx context.Context, sql string, args ...any) ([]Order, 
 }
 
 func (s *Service) find(ctx context.Context, install, id uuid.UUID) (Order, error) {
-	orders, err := s.query(ctx, `SELECT `+orderColumns+` WHERE o.install_id = $1 AND o.id = $2`, install, id)
+	orders, err := s.query(ctx, `SELECT `+orderColumns+` WHERE o.install_id = $1 AND o.id = $2 AND NOT o.pending_payment`, install, id)
 	if err != nil {
 		return Order{}, err
 	}
@@ -203,7 +203,7 @@ func (s *Service) find(ctx context.Context, install, id uuid.UUID) (Order, error
 
 // StoreOrders are the store's open orders plus the ones closed today, newest first.
 func (s *Service) StoreOrders(ctx context.Context, install uuid.UUID) ([]Order, error) {
-	return s.query(ctx, `SELECT `+orderColumns+` WHERE o.install_id = $1 AND (`+stillOpen+` OR `+closedToday+` OR `+owesBack+`)
+	return s.query(ctx, `SELECT `+orderColumns+` WHERE o.install_id = $1 AND NOT o.pending_payment AND (`+stillOpen+` OR `+closedToday+` OR `+owesBack+`)
 		ORDER BY o.folio DESC`, install)
 }
 
@@ -228,7 +228,7 @@ func (s *Service) Suggestions(ctx context.Context, install uuid.UUID) (products 
 				UNION ALL
 				SELECT l->>'name', (l->>'unit_cents')::bigint, 1, o.created_at
 				FROM orders o, jsonb_array_elements(o.lines) l
-				WHERE o.install_id = $1 AND o.created_at > now() - make_interval(days => $2)) every
+				WHERE o.install_id = $1 AND NOT o.pending_payment AND o.created_at > now() - make_interval(days => $2)) every
 			ORDER BY lower(name), rank, at DESC) latest
 		ORDER BY lower(name) LIMIT 500`, install, suggestFromDays)
 	if err != nil {
@@ -240,7 +240,7 @@ func (s *Service) Suggestions(ctx context.Context, install uuid.UUID) (products 
 	}
 	err = s.db.QueryRow(ctx, `SELECT coalesce(
 			(SELECT delivery_cents FROM stores WHERE install_id = $1),
-			(SELECT delivery_cents FROM orders WHERE install_id = $1 ORDER BY created_at DESC LIMIT 1), 0)`, install).Scan(&deliveryCents)
+			(SELECT delivery_cents FROM orders WHERE install_id = $1 AND NOT pending_payment ORDER BY created_at DESC LIMIT 1), 0)`, install).Scan(&deliveryCents)
 	if err != nil {
 		return nil, 0, fmt.Errorf("read delivery fee: %w", err)
 	}
@@ -255,14 +255,14 @@ func (s *Service) Reassign(ctx context.Context, install, id, point uuid.UUID) er
 	}
 	return s.change(ctx, install, id, `
 		UPDATE orders o SET point_id = $3, out_at = NULL, out_by = NULL, returned_at = NULL, returned_by = NULL
-		WHERE o.install_id = $1 AND o.id = $2 AND o.cancelled_at IS NULL AND o.delivered_at IS NULL`, point)
+		WHERE o.install_id = $1 AND o.id = $2 AND NOT o.pending_payment AND o.cancelled_at IS NULL AND o.delivered_at IS NULL`, point)
 }
 
 // Cancel closes an order unless it was already delivered and paid. A paid one shows as cancelled and paid: the store returns the money.
 func (s *Service) Cancel(ctx context.Context, install, id uuid.UUID) error {
 	return s.change(ctx, install, id, `
 		UPDATE orders o SET cancelled_at = now()
-		WHERE o.install_id = $1 AND o.id = $2 AND o.cancelled_at IS NULL
+		WHERE o.install_id = $1 AND o.id = $2 AND NOT o.pending_payment AND o.cancelled_at IS NULL
 			AND NOT (o.delivered_at IS NOT NULL AND (o.paid_at IS NOT NULL OR o.closed_outside_at IS NOT NULL))`)
 }
 
@@ -276,7 +276,7 @@ func (s *Service) change(ctx context.Context, install, id uuid.UUID, sql string,
 		return nil
 	}
 	var exists bool
-	if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM orders WHERE install_id = $1 AND id = $2)`, install, id).Scan(&exists); err != nil {
+	if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM orders WHERE install_id = $1 AND id = $2 AND NOT pending_payment)`, install, id).Scan(&exists); err != nil {
 		return fmt.Errorf("find order: %w", err)
 	}
 	if !exists {

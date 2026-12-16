@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tu pedido</title>
+    <link rel="stylesheet" href="ui/sale.css" />
+    <link rel="stylesheet" href="vendor/leaflet.css" />
+    <link rel="stylesheet" href="mandado.css" />
+    <script src="vendor/leaflet.js" defer></script>
+    <script type="module" src="pedir.js"></script>
+  </head>
+  <body class="team" data-sale-origin="{{.SaleOrigin}}">
+    <p id="problem" class="problem" role="alert" hidden></p>
+    <p id="loading" role="status">Cargando el catálogo…</p>
+    <button id="retry" type="button" hidden>Actualizar catálogo</button>
+    <section id="catalog" class="stack" hidden>
+      <h1 tabindex="-1">Tu pedido</h1>
+      <ul id="products" class="orders"></ul>
+      <p>Productos <strong id="subtotal"></strong></p>
+      <button id="to-address" type="button" class="primary" disabled>Siguiente</button>
+    </section>
+    <form id="order-form" class="stack" hidden>
+      <h1 tabindex="-1">¿A dónde lo llevamos?</h1>
+      <label><input type="checkbox" id="consent" /> Acepto el aviso de privacidad</label>
+      <details>
+        <summary>Ver aviso de privacidad</summary>
+        {{template "privacy-notice" .}}
+      </details>
+      <div id="destination" class="stack" hidden>
+        <p>Toca el mapa donde quieres recibir el pedido.</p>
+        <div id="customer-map" class="map" role="region" aria-label="Mapa para marcar tu domicilio"></div>
+        <button id="pick-center" type="button" disabled>Marcar el centro del mapa</button>
+        <p id="zone" class="problem" role="status" hidden></p>
+        <label>Calle y número <input id="street" required maxlength="200" /></label>
+        <label>Referencias <input id="reference" maxlength="200" /></label>
+        <label>Nombre o apodo <input id="recipient" maxlength="40" /></label>
+      </div>
+      <div class="buttons">
+        <button id="back-catalog" type="button">Atrás</button>
+        <button id="to-summary" type="submit" class="primary" disabled>Siguiente</button>
+      </div>
+    </form>
+    <section id="summary" class="stack" hidden>
+      <h1 tabindex="-1">Resumen</h1>
+      <ul id="summary-lines" class="orders"></ul>
+      <p>Envío <strong id="fee"></strong></p>
+      <p>Total <strong id="total"></strong></p>
+      <p id="summary-address"></p>
+      <div class="buttons">
+        <button id="back-address" type="button">Atrás</button>
+        <button id="propose" type="button" class="primary">Continuar al pago</button>
+      </div>
+    </section>
+  </body>
+</html>

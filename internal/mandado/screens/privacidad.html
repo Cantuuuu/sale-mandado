@@ -10,25 +10,32 @@
   <body class="full">
     <main class="privacy">
       <h1>Aviso de privacidad de Mandado</h1>
+      {{template "privacy-notice" .}}
+    </main>
+  </body>
+</html>
+{{define "privacy-notice"}}
       <p>
-        Mandado es un módulo de SALE que usa un comercio para mandar pedidos a domicilio con sus repartidores. Lo publica
+        Mandado es un módulo de SALE que usa un comercio para mandar pedidos a domicilio. Lo publica
         quien aparece en <a href="https://github.com/Cantuuuu/sale-mandado">github.com/Cantuuuu/sale-mandado</a>, que es
         responsable de los datos que el módulo guarda.
       </p>
       <h2>Qué datos guarda</h2>
       <ul>
-        <li>De cada pedido: el domicilio, las referencias para llegar, el nombre o apodo de quien recibe (si el comercio lo anota) y una nota.</li>
+        <li>De cada pedido: el punto que marcas en el mapa, el domicilio, las referencias, el nombre o apodo de quien recibe y la nota, si los anotan.</li>
         <li>Lo que lleva el pedido, sus precios y si se entregó y se pagó.</li>
         <li>De cada repartidor: el nombre del QR de SALE que usa y un código que SALE da por persona, sin su nombre.</li>
       </ul>
       <p>Nunca guarda celulares, correos, cuentas de banco ni tarjetas.</p>
       <h2>Para qué</h2>
-      <p>Solo para que el comercio entregue y cobre el pedido. No se usan para publicidad ni se mandan a nadie más.</p>
+      <p>Solo para que el comercio entregue y cobre el pedido. No se usan para publicidad.</p>
       <h2>Quién los ve</h2>
       <p>El dueño del comercio y el repartidor al que le toca el pedido. Ningún otro comercio.</p>
+      <p>Mandado pide a Mapbox los cuadros que ves en el mapa. Esa solicitud indica el área que estás mirando, sin enviar tu calle, referencias ni nombre.</p>
+      <p>Si el comercio elige Uber, el dueño abre en su celular un enlace que comparte con Uber el punto de entrega, la calle y el nombre o apodo que anotaste, si lo diste.</p>
       <h2>Cuánto tiempo</h2>
       <p>
-        El domicilio, las referencias, el nombre y la nota se borran solos {{.ForgetAfterDays}} días después de entregar o
+        El punto del mapa, el domicilio, las referencias, el nombre y la nota se borran solos {{.ForgetAfterDays}} días después de entregar o
         cancelar el pedido. Mientras el pedido siga abierto se quedan, porque el repartidor los necesita para llevarlo.
       </p>
       <h2>Tus derechos</h2>
@@ -37,6 +44,4 @@
         escribe en la página del módulo de arriba. Te contestamos en un máximo de 20 días hábiles.
       </p>
       <p class="muted">Última actualización: 15 de diciembre de 2026.</p>
-    </main>
-  </body>
-</html>
+{{end}}

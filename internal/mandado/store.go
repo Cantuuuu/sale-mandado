@@ -55,8 +55,12 @@ func (p *Product) normalize() error {
 
 // StoreOf is nil until the owner marks the store on the map.
 func (s *Service) StoreOf(ctx context.Context, install uuid.UUID) (*Store, error) {
+	return storeOf(ctx, s.db, install)
+}
+
+func storeOf(ctx context.Context, db querier, install uuid.UUID) (*Store, error) {
 	var st Store
-	err := s.db.QueryRow(ctx, `SELECT lat, lng, delivery_cents, radius_m FROM stores WHERE install_id = $1`, install).
+	err := db.QueryRow(ctx, `SELECT lat, lng, delivery_cents, radius_m FROM stores WHERE install_id = $1`, install).
 		Scan(&st.Lat, &st.Lng, &st.DeliveryCents, &st.RadiusM)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -83,7 +87,15 @@ func (s *Service) SaveStore(ctx context.Context, install uuid.UUID, st Store) er
 
 // Products is the whole catalog, by name.
 func (s *Service) Products(ctx context.Context, install uuid.UUID) ([]Product, error) {
-	rows, err := s.db.Query(ctx, `SELECT id, name, unit_cents, available FROM products WHERE install_id = $1 ORDER BY lower(name)`, install)
+	return productsOf(ctx, s.db, install)
+}
+
+type catalogReader interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}
+
+func productsOf(ctx context.Context, db catalogReader, install uuid.UUID) ([]Product, error) {
+	rows, err := db.Query(ctx, `SELECT id, name, unit_cents, available FROM products WHERE install_id = $1 ORDER BY lower(name)`, install)
 	if err != nil {
 		return nil, fmt.Errorf("read products: %w", err)
 	}
